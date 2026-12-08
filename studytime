@@ -1,0 +1,2435 @@
+package com.example.studytime
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.util.Patterns
+import android.view.View
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.concurrent.TimeUnit
+
+internal data class TemaApp(
+    val nome: String,
+    val primaria: Color,
+    val secundaria: Color,
+    val suaveClaro: Color
+)
+
+internal val temasDisponiveis = listOf(
+    TemaApp("Lilás", Color(0xFF7355DC), Color(0xFF8C72ED), Color(0xFFF0EBFF)),
+    TemaApp("Rosa", Color(0xFFC95592), Color(0xFFE385B6), Color(0xFFFFEAF4)),
+    TemaApp("Verde", Color(0xFF21866E), Color(0xFF5BB49A), Color(0xFFE6F7F2)),
+    TemaApp("Azul", Color(0xFF3E78C4), Color(0xFF7AAAE8), Color(0xFFE9F2FF)),
+    TemaApp("Pêssego", Color(0xFFC97352), Color(0xFFE59D79), Color(0xFFFFEFE6)),
+    TemaApp("Amarelo", Color(0xFFAD841E), Color(0xFFDAB752), Color(0xFFFFF6D6)),
+    TemaApp("Turquesa", Color(0xFF20878B), Color(0xFF61BCBA), Color(0xFFE1F6F5)),
+    TemaApp("Coral", Color(0xFFC4585D), Color(0xFFE48484), Color(0xFFFFE8E7)),
+    TemaApp("Grafite", Color(0xFF5F6A7A), Color(0xFF939FAF), Color(0xFFE8ECF2))
+)
+
+internal fun temaPorNome(nome: String): TemaApp =
+    temasDisponiveis.firstOrNull { it.nome.equals(nome, ignoreCase = true) } ?: temasDisponiveis.first()
+
+internal data class PaletaAtiva(
+    val primaria: Color,
+    val secundaria: Color,
+    val suave: Color,
+    val fundo: Color,
+    val superficie: Color,
+    val superficieAlta: Color,
+    val texto: Color,
+    val cinza: Color,
+    val borda: Color,
+    val escuro: Boolean
+)
+
+internal fun montarPaleta(nomeTema: String, escuro: Boolean): PaletaAtiva {
+    val t = temaPorNome(nomeTema)
+    return if (escuro) {
+        PaletaAtiva(
+            primaria = t.secundaria,
+            secundaria = t.primaria,
+            suave = t.primaria.copy(alpha = 0.24f),
+            fundo = Color(0xFF14111E),
+            superficie = Color(0xFF1E1A2C),
+            superficieAlta = Color(0xFF28233A),
+            texto = Color(0xFFF3F0FC),
+            cinza = Color(0xFFB3ACC8),
+            borda = Color(0xFF3A3450),
+            escuro = true
+        )
+    } else {
+        PaletaAtiva(
+            primaria = t.primaria,
+            secundaria = t.secundaria,
+            suave = t.suaveClaro,
+            fundo = Color(0xFFFAF9FF),
+            superficie = Color.White,
+            superficieAlta = Color(0xFFF5F2FF),
+            texto = Color(0xFF2E2551),
+            cinza = Color(0xFF7D7991),
+            borda = Color(0xFFE7E2F4),
+            escuro = false
+        )
+    }
+}
+
+internal fun fontePorNome(nome: String): FontFamily = when (nome) {
+    "Serifada" -> FontFamily.Serif
+    "Monoespaçada" -> FontFamily.Monospace
+    else -> FontFamily.SansSerif
+}
+
+internal val frasesMotivacionais = listOf(
+    "Você não precisa fazer tudo hoje. Um passo bem dado já move a sua semana.",
+    "Constância vale mais que pressa. Seu ritmo também é progresso.",
+    "Cada dúvida que você enfrenta vira clareza na próxima revisão.",
+    "Pequenos blocos de foco constroem grandes resultados com tranquilidade.",
+    "Errar faz parte do processo de aprender de verdade. Continue com calma.",
+    "Você já chegou até aqui. Escolha uma coisa simples e comece agora.",
+    "Cuidar do seu foco e do seu descanso ajuda sua mente a reter melhor."
+)
+
+internal fun hojeIso(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+
+internal fun dataFormatada(iso: String): String {
+    val p = iso.trim().split("-")
+    return if (p.size == 3 && p[0].length == 4) "${p[2]}/${p[1]}/${p[0]}" else iso.trim()
+}
+
+internal fun diasAte(iso: String): Long? = try {
+    val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { isLenient = false }
+    val alvo = fmt.parse(iso.trim())?.time ?: return null
+    val hoje = fmt.parse(hojeIso())?.time ?: return null
+    TimeUnit.MILLISECONDS.toDays(alvo - hoje)
+} catch (_: Exception) {
+    null
+}
+
+private fun aplicarEstiloBarrasSistema(decorView: View, escuro: Boolean) {
+    @Suppress("DEPRECATION")
+    var flags = decorView.systemUiVisibility
+    @Suppress("DEPRECATION")
+    val lightStatus = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+    @Suppress("DEPRECATION")
+    val lightNav = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+    } else {
+        0
+    }
+    flags = if (escuro) {
+        flags and lightStatus.inv() and lightNav.inv()
+    } else {
+        flags or lightStatus or lightNav
+    }
+    @Suppress("DEPRECATION")
+    decorView.systemUiVisibility = flags
+}
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        setContent {
+            val ctx = LocalContext.current
+            val prefs = remember { ctx.getSharedPreferences("studytime_dados_completos", Context.MODE_PRIVATE) }
+            val temaSalvo = prefs.getString("tema", "Lilás") ?: "Lilás"
+            val escuroSalvo = prefs.getBoolean("modo_noturno", false)
+            val fonteSalva = prefs.getString("fonte_nome", "Padrão") ?: "Padrão"
+            val escalaSalva = prefs.getFloat("fonte_escala", 1.0f).coerceIn(0.85f, 1.3f)
+
+            var temaAtivo by rememberSaveable { mutableStateOf(temaSalvo) }
+            var escuroAtivo by rememberSaveable { mutableStateOf(escuroSalvo) }
+            var fonteAtiva by rememberSaveable { mutableStateOf(fonteSalva) }
+            var escalaAtiva by rememberSaveable { mutableStateOf(escalaSalva) }
+
+            val paleta = remember(temaAtivo, escuroAtivo) { montarPaleta(temaAtivo, escuroAtivo) }
+            val density = LocalDensity.current
+            val scaledDensity = remember(density.density, density.fontScale, escalaAtiva) {
+                Density(density.density, density.fontScale * escalaAtiva)
+            }
+            val colorScheme = if (paleta.escuro) {
+                darkColorScheme(
+                    primary = paleta.primaria,
+                    secondary = paleta.secundaria,
+                    background = paleta.fundo,
+                    surface = paleta.superficie,
+                    surfaceVariant = paleta.superficieAlta,
+                    onBackground = paleta.texto,
+                    onSurface = paleta.texto,
+                    outline = paleta.borda
+                )
+            } else {
+                lightColorScheme(
+                    primary = paleta.primaria,
+                    secondary = paleta.secundaria,
+                    background = paleta.fundo,
+                    surface = paleta.superficie,
+                    surfaceVariant = paleta.superficieAlta,
+                    onBackground = paleta.texto,
+                    onSurface = paleta.texto,
+                    outline = paleta.borda
+                )
+            }
+
+            LaunchedEffect(paleta.escuro) {
+                aplicarEstiloBarrasSistema(window.decorView, paleta.escuro)
+            }
+
+            CompositionLocalProvider(LocalDensity provides scaledDensity) {
+                MaterialTheme(colorScheme = colorScheme) {
+                    CompositionLocalProvider(
+                        LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = fontePorNome(fonteAtiva))
+                    ) {
+                        StudyTimeNavegacao(
+                            paleta = paleta,
+                            temaNome = temaAtivo,
+                            modoNoturno = escuroAtivo,
+                            fonteNome = fonteAtiva,
+                            fonteEscala = escalaAtiva,
+                            onChangeAppearance = { novoTema, novoEscuro, novaFonte, novaEscala ->
+                                temaAtivo = novoTema
+                                escuroAtivo = novoEscuro
+                                fonteAtiva = novaFonte
+                                escalaAtiva = novaEscala
+                                prefs.edit()
+                                    .putString("tema", novoTema)
+                                    .putBoolean("modo_noturno", novoEscuro)
+                                    .putString("fonte_nome", novaFonte)
+                                    .putFloat("fonte_escala", novaEscala)
+                                    .apply()
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private data class ContaTemporaria(val nome: String, val email: String, val senha: String)
+
+@Composable
+internal fun StudyTimeNavegacao(
+    paleta: PaletaAtiva,
+    temaNome: String,
+    modoNoturno: Boolean,
+    fonteNome: String,
+    fonteEscala: Float,
+    onChangeAppearance: (String, Boolean, String, Float) -> Unit
+) {
+    var pagina by rememberSaveable { mutableStateOf("abertura") }
+    var conta by remember { mutableStateOf<ContaTemporaria?>(null) }
+    var nomeEmUso by rememberSaveable { mutableStateOf("Estudante") }
+    val contexto = LocalContext.current
+    var metodoEmUso by rememberSaveable {
+        mutableStateOf(
+            contexto.getSharedPreferences("studytime_questionario", Context.MODE_PRIVATE)
+                .getString("metodo", "") ?: ""
+        )
+    }
+    val controleTeclado = LocalSoftwareKeyboardController.current
+    val gerenciadorFoco = LocalFocusManager.current
+
+    fun abrir(destino: String) { pagina = destino }
+    LaunchedEffect(pagina) {
+        gerenciadorFoco.clearFocus(force = true)
+        controleTeclado?.hide()
+    }
+    BackHandler(enabled = pagina != "abertura") {
+        abrir(
+            when (pagina) {
+                "recuperar", "cadastro" -> "login"
+                "questionario" -> "inicio"
+                "apresentacao", "login", "inicio" -> "abertura"
+                else -> "abertura"
+            }
+        )
+    }
+
+    Surface(modifier = Modifier.fillMaxSize(), color = paleta.fundo) {
+        when (pagina) {
+            "abertura" -> TelaAbertura(
+                paleta = paleta,
+                onExplorar = { abrir("apresentacao") },
+                onEntrar = { abrir("login") },
+                onCriar = { abrir("cadastro") }
+            )
+            "apresentacao" -> TelaApresentacao(
+                paleta = paleta,
+                onVoltar = { abrir("abertura") },
+                onEntrar = { abrir("login") },
+                onCriar = { abrir("cadastro") },
+                onTestar = { nomeEmUso = "Estudante"; abrir(if (metodoEmUso.isBlank()) "questionario" else "inicio") }
+            )
+            "login" -> TelaLogin(
+                paleta = paleta,
+                onVoltar = { abrir("abertura") },
+                onCriar = { abrir("cadastro") },
+                onRecuperar = { abrir("recuperar") },
+                onTestar = { nomeEmUso = "Estudante"; abrir(if (metodoEmUso.isBlank()) "questionario" else "inicio") },
+                onEntrar = { email, senha ->
+                    val c = conta
+                    if (c != null && c.email.equals(email.trim(), ignoreCase = true) && c.senha == senha) {
+                        nomeEmUso = c.nome
+                        abrir(if (metodoEmUso.isBlank()) "questionario" else "inicio")
+                        true
+                    } else false
+                }
+            )
+            "cadastro" -> TelaCadastro(
+                paleta = paleta,
+                onVoltar = { abrir("abertura") },
+                onEntrar = { abrir("login") },
+                onCriar = { nome, email, senha ->
+                    conta = ContaTemporaria(nome.trim(), email.trim(), senha)
+                    nomeEmUso = nome.trim()
+                    metodoEmUso = ""
+                    abrir("questionario")
+                }
+            )
+            "recuperar" -> TelaRecuperar(paleta = paleta, onVoltar = { abrir("login") })
+            "questionario" -> TelaQuestionario(
+                paleta = paleta,
+                onVoltar = { abrir("inicio") },
+                onConcluir = { metodo ->
+                    metodoEmUso = metodo
+                    abrir("inicio")
+                }
+            )
+            else -> StudyTimeCompleto(
+                paleta = paleta,
+                nome = nomeEmUso,
+                metodo = metodoEmUso,
+                temaNome = temaNome,
+                modoNoturno = modoNoturno,
+                fonteNome = fonteNome,
+                fonteEscala = fonteEscala,
+                onChangeAppearance = onChangeAppearance,
+                onQuestionario = { abrir("questionario") },
+                onSair = { abrir("abertura") }
+            )
+        }
+    }
+}
+
+@Composable
+private fun LogoStudyTime(paleta: PaletaAtiva) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier.size(34.dp)
+                .shadow(8.dp, RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(10.dp))
+                .background(Brush.linearGradient(listOf(paleta.secundaria, paleta.primaria))),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("✧", color = Color.White, fontSize = 26.sp, lineHeight = 28.sp)
+        }
+        Spacer(Modifier.width(8.dp))
+        Text("StudyTime", color = paleta.texto, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
+    }
+}
+
+@Composable
+private fun IlustracaoLivro(altura: Int) {
+    Image(
+        painter = painterResource(id = R.drawable.studytime_arte),
+        contentDescription = "Ilustração de estudos do StudyTime",
+        contentScale = ContentScale.Fit,
+        modifier = Modifier.fillMaxWidth().height(altura.dp)
+    )
+}
+
+@Composable
+internal fun BotaoPrincipal(texto: String, paleta: PaletaAtiva, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(
+        modifier = modifier.fillMaxWidth().height(52.dp)
+            .shadow(8.dp, RoundedCornerShape(15.dp))
+            .clip(RoundedCornerShape(15.dp))
+            .background(Brush.horizontalGradient(listOf(paleta.primaria, paleta.secundaria)))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(texto, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
+    }
+}
+
+@Composable
+private fun BotaoClaro(
+    texto: String,
+    paleta: PaletaAtiva,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    realce: Boolean = false
+) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier.height(46.dp),
+        shape = RoundedCornerShape(15.dp),
+        border = BorderStroke(1.dp, paleta.borda),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = if (realce) paleta.suave else paleta.superficie
+        ),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+    ) {
+        Text(texto, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = paleta.primaria, maxLines = 1)
+    }
+}
+
+@Composable
+private fun TopoVoltar(rotulo: String = "←  Voltar", paleta: PaletaAtiva, onVoltar: () -> Unit) {
+    TextButton(onClick = onVoltar) {
+        Text(rotulo, color = paleta.primaria, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun TelaAbertura(
+    paleta: PaletaAtiva,
+    onExplorar: () -> Unit,
+    onEntrar: () -> Unit,
+    onCriar: () -> Unit
+) {
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxSize().background(
+            Brush.verticalGradient(
+                0.00f to paleta.suave,
+                0.45f to paleta.fundo,
+                1.00f to paleta.superficie
+            )
+        )
+    ) {
+        val compacta = maxHeight < 685.dp
+        val estreita = maxWidth < 360.dp
+        val ilustracao = if (compacta) 215 else 250
+        Column(
+            modifier = Modifier.fillMaxSize()
+                .then(if (compacta) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                .padding(horizontal = if (estreita) 18.dp else 24.dp)
+                .padding(top = 20.dp, bottom = 16.dp)
+        ) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                LogoStudyTime(paleta)
+                Spacer(Modifier.weight(1f))
+                Box(
+                    Modifier.clip(RoundedCornerShape(50))
+                        .background(paleta.superficie)
+                        .border(1.dp, paleta.borda, RoundedCornerShape(50))
+                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        "✦ Seu espaço de estudos",
+                        color = paleta.primaria,
+                        fontSize = if (estreita) 8.sp else 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                }
+            }
+            Spacer(Modifier.height(if (compacta) 8.dp else 12.dp))
+            IlustracaoLivro(ilustracao)
+            Spacer(Modifier.height(if (compacta) 8.dp else 12.dp))
+            Text(
+                "ORGANIZE. APRENDA. EVOLUA.",
+                fontSize = 9.5.sp,
+                letterSpacing = 1.8.sp,
+                fontWeight = FontWeight.Bold,
+                color = paleta.primaria
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = buildAnnotatedString {
+                    append("Estudar pode ser ")
+                    withStyle(SpanStyle(color = paleta.primaria)) { append("mais leve.") }
+                },
+                fontSize = if (estreita) 27.sp else 30.sp,
+                lineHeight = if (estreita) 31.sp else 34.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = paleta.texto
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "Uma rotina que se adapta a você, com métodos, foco e pequenas conquistas todos os dias.",
+                fontSize = 12.5.sp,
+                lineHeight = 20.sp,
+                color = paleta.cinza
+            )
+            if (compacta) Spacer(Modifier.height(22.dp)) else Spacer(Modifier.weight(1f))
+            BotaoPrincipal("Explorar  →", paleta = paleta, onClick = onExplorar)
+            Spacer(Modifier.height(10.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                BotaoClaro("Entrar", paleta, onEntrar, Modifier.weight(1f))
+                BotaoClaro("Criar conta", paleta, onCriar, Modifier.weight(1f), realce = true)
+            }
+        }
+    }
+}
+
+private data class EtapaStudyTime(
+    val selo: String,
+    val titulo: String,
+    val descricao: String,
+    val etiquetaEsquerda: String,
+    val etiquetaDireita: String,
+    val pontos: List<String>
+)
+
+private val apresentacaoStudyTime = listOf(
+    EtapaStudyTime(
+        "01 · CONHEÇA SEU PERFIL", "Um jeito de estudar que combina com você.",
+        "Tudo começa com 15 perguntas simples sobre sua rotina, seus objetivos e suas dificuldades. O StudyTime sugere um método e um primeiro plano de estudos que você pode adaptar.",
+        "15 perguntas", "Seu método ideal",
+        listOf("Conheça seus hábitos e o tempo disponível.", "Experimente Pomodoro, Feynman, Cornell e outros métodos.")
+    ),
+    EtapaStudyTime(
+        "02 · ORGANIZE SUA ROTINA", "Planeje seus dias sem complicação.",
+        "Reúna tarefas, horários, metas e provas em um só lugar. Se seus planos mudarem, reorganize as sessões e aproveite até pequenos intervalos para aprender.",
+        "Minha agenda", "Metas do dia",
+        listOf("Visualize o que estudar e quando estudar.", "Ajuste o plano ao tempo e à disposição do dia.")
+    ),
+    EtapaStudyTime(
+        "03 · APRENDA E EVOLUA", "Cada sessão é um passo à frente.",
+        "Use o modo foco, revise com flashcards, pratique questões e guarde suas dúvidas. Acompanhe a evolução e celebre o progresso de verdade, no seu ritmo.",
+        "Modo foco", "Meu progresso",
+        listOf("Questões, revisões e caderno de erros conectados.", "Gráficos e conquistas para acompanhar seu avanço.")
+    ),
+    EtapaStudyTime(
+        "04 · VAMOS COMEÇAR?", "Seu espaço de estudos está pronto.",
+        "Agora você já conhece o StudyTime. Crie sua conta para começar sua jornada ou entre com uma conta existente, ou explore as ferramentas diretamente.",
+        "Seu ritmo", "Seu futuro",
+        listOf("Planejamento, estudo e evolução no mesmo aplicativo.", "Comece pelo questionário e personalize sua experiência.")
+    )
+)
+
+@Composable
+private fun TelaApresentacao(
+    paleta: PaletaAtiva,
+    onVoltar: () -> Unit,
+    onEntrar: () -> Unit,
+    onCriar: () -> Unit,
+    onTestar: () -> Unit
+) {
+    var indice by rememberSaveable { mutableIntStateOf(0) }
+    val etapa = apresentacaoStudyTime[indice]
+    val fundoArte = when (indice) {
+        1 -> listOf(Color(0xFFE0F6EC), Color(0xFFBCE9DD))
+        2 -> listOf(Color(0xFFFFF0DF), Color(0xFFF8DDCE))
+        3 -> listOf(paleta.secundaria, paleta.primaria)
+        else -> listOf(paleta.suave, paleta.superficieAlta)
+    }
+
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxSize().background(
+            Brush.verticalGradient(listOf(paleta.suave, paleta.fundo, paleta.superficie))
+        )
+    ) {
+        val arte = if (maxHeight < 665.dp) 157.dp else 190.dp
+        val espacamentoFinal = if (maxHeight > 740.dp) 36.dp else 20.dp
+        Column(
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .padding(horizontal = 22.dp, vertical = 18.dp)
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.clip(RoundedCornerShape(12.dp))
+                        .background(paleta.superficie)
+                        .border(1.dp, paleta.borda, RoundedCornerShape(12.dp))
+                        .clickable { if (indice == 0) onVoltar() else indice-- }
+                        .padding(horizontal = 12.dp, vertical = 9.dp)
+                ) {
+                    Text(
+                        if (indice == 0) "←  Voltar" else "←  Anterior",
+                        color = paleta.primaria,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                Text("${indice + 1} de 4", fontSize = 11.sp, color = paleta.cinza, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.height(16.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                repeat(4) { passo ->
+                    Box(
+                        Modifier.weight(1f).height(5.dp).clip(RoundedCornerShape(10.dp))
+                            .background(if (passo <= indice) paleta.primaria else paleta.borda)
+                    )
+                }
+            }
+            Spacer(Modifier.height(18.dp))
+            Box(
+                modifier = Modifier.fillMaxWidth().height(arte)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(Brush.linearGradient(fundoArte)),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    Modifier.size(if (arte < 180.dp) 90.dp else 110.dp)
+                        .rotate(-6f).shadow(12.dp, RoundedCornerShape(26.dp))
+                        .clip(RoundedCornerShape(26.dp)).background(paleta.superficie),
+                    contentAlignment = Alignment.Center
+                ) {
+                    IconeApresentacao(indice, paleta.primaria)
+                }
+                Box(
+                    Modifier.align(Alignment.TopStart).padding(start = 18.dp, top = 18.dp)
+                        .rotate(-5f).clip(RoundedCornerShape(13.dp))
+                        .background(paleta.superficie).padding(horizontal = 12.dp, vertical = 9.dp)
+                ) {
+                    Text(etapa.etiquetaEsquerda, color = paleta.texto, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+                Box(
+                    Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp)
+                        .rotate(4f).clip(RoundedCornerShape(13.dp))
+                        .background(paleta.superficie).padding(horizontal = 12.dp, vertical = 9.dp)
+                ) {
+                    Text("✦ ${etapa.etiquetaDireita}", color = paleta.texto, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            Spacer(Modifier.height(20.dp))
+            Text(etapa.selo, color = paleta.primaria, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp, letterSpacing = 1.4.sp)
+            Spacer(Modifier.height(8.dp))
+            Text(etapa.titulo, color = paleta.texto, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold)
+            Spacer(Modifier.height(12.dp))
+            Text(etapa.descricao, color = paleta.cinza, fontSize = 13.sp, lineHeight = 21.sp)
+            Spacer(Modifier.height(14.dp))
+            etapa.pontos.forEach { ponto ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.Top) {
+                    Text("✓", color = paleta.primaria, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(10.dp))
+                    Text(ponto, color = paleta.texto, fontSize = 12.sp, lineHeight = 18.sp)
+                }
+            }
+            Spacer(Modifier.height(espacamentoFinal))
+            if (indice == 3) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    BotaoClaro("Entrar", paleta, onEntrar, Modifier.weight(1f))
+                    Box(Modifier.weight(1f)) {
+                        BotaoPrincipal("Criar conta", paleta = paleta, onClick = onCriar)
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                TextButton(onClick = onTestar, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                    Text("Começar agora  →", color = paleta.primaria, fontWeight = FontWeight.Bold)
+                }
+            } else {
+                BotaoPrincipal(
+                    if (indice == 0) "Conhecer como funciona  →" else "Continuar  →",
+                    paleta = paleta,
+                    onClick = { indice++ }
+                )
+                Spacer(Modifier.height(8.dp))
+                TextButton(onClick = { indice = 3 }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                    Text("Pular apresentação", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = paleta.primaria)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun IconeApresentacao(indice: Int, cor: Color) {
+    when (indice) {
+        0 -> DesenhoCerebro(cor)
+        1 -> Text("▦", fontSize = 54.sp, fontWeight = FontWeight.Bold, color = cor)
+        2 -> Text("↗", fontSize = 60.sp, fontWeight = FontWeight.SemiBold, color = cor)
+        else -> Text("✧", fontSize = 66.sp, fontWeight = FontWeight.Light, color = cor)
+    }
+}
+
+@Composable
+private fun DesenhoCerebro(cor: Color) {
+    Canvas(Modifier.size(60.dp)) {
+        val w = size.width
+        val h = size.height
+        val linha = Stroke(width = 3.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val esquerdo = Path().apply {
+            moveTo(.51f * w, .15f * h)
+            cubicTo(.40f * w, .03f * h, .25f * w, .13f * h, .24f * w, .26f * h)
+            cubicTo(.08f * w, .26f * h, .07f * w, .44f * h, .16f * w, .53f * h)
+            cubicTo(.08f * w, .67f * h, .22f * w, .78f * h, .31f * w, .76f * h)
+            cubicTo(.36f * w, .94f * h, .52f * w, .92f * h, .51f * w, .78f * h)
+            close()
+        }
+        val direito = Path().apply {
+            moveTo(.51f * w, .15f * h)
+            cubicTo(.62f * w, .03f * h, .78f * w, .13f * h, .77f * w, .26f * h)
+            cubicTo(.92f * w, .26f * h, .93f * w, .44f * h, .85f * w, .53f * h)
+            cubicTo(.94f * w, .67f * h, .80f * w, .78f * h, .70f * w, .76f * h)
+            cubicTo(.64f * w, .94f * h, .50f * w, .92f * h, .51f * w, .78f * h)
+            close()
+        }
+        drawPath(esquerdo, cor, style = linha)
+        drawPath(direito, cor, style = linha)
+    }
+}
+
+@Composable
+private fun CabecalhoAutenticacao(simbolo: String, titulo: String, descricao: String, paleta: PaletaAtiva) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+        Box(
+            Modifier.size(72.dp).shadow(10.dp, RoundedCornerShape(22.dp))
+                .background(Brush.linearGradient(listOf(paleta.primaria, paleta.secundaria)), RoundedCornerShape(22.dp)),
+            contentAlignment = Alignment.Center
+        ) { Text(simbolo, color = Color.White, fontSize = 32.sp) }
+        Spacer(Modifier.height(18.dp))
+        Text("SEU ESPAÇO DE APRENDIZAGEM", color = paleta.primaria, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+        Spacer(Modifier.height(8.dp))
+        Text(titulo, color = paleta.texto, fontSize = 26.sp, lineHeight = 31.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(10.dp))
+        Text(descricao, color = paleta.cinza, fontSize = 13.sp, lineHeight = 19.sp, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun CaixaAutenticacao(paleta: PaletaAtiva, conteudo: @Composable () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth()
+            .border(1.dp, paleta.borda, RoundedCornerShape(22.dp))
+            .background(paleta.superficie, RoundedCornerShape(22.dp))
+            .padding(18.dp)
+    ) { conteudo() }
+}
+
+@Composable
+private fun CampoDeEmail(valor: String, paleta: PaletaAtiva, aoMudar: (String) -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text("E-mail", color = paleta.texto, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(6.dp))
+        OutlinedTextField(
+            value = valor, onValueChange = aoMudar,
+            placeholder = { Text("voce@exemplo.com", fontSize = 13.sp) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+            shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth(),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = paleta.primaria,
+                unfocusedBorderColor = paleta.borda,
+                focusedContainerColor = paleta.superficie,
+                unfocusedContainerColor = paleta.superficie
+            )
+        )
+    }
+}
+
+@Composable
+private fun CampoDeSenha(
+    valor: String,
+    paleta: PaletaAtiva,
+    aoMudar: (String) -> Unit,
+    rotulo: String = "Senha"
+) {
+    var visivel by rememberSaveable { mutableStateOf(false) }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(rotulo, color = paleta.texto, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(6.dp))
+        OutlinedTextField(
+            value = valor, onValueChange = aoMudar,
+            placeholder = { Text("Pelo menos 6 caracteres", fontSize = 13.sp) },
+            visualTransformation = if (visivel) VisualTransformation.None else PasswordVisualTransformation(),
+            trailingIcon = {
+                TextButton(onClick = { visivel = !visivel }) {
+                    Text(if (visivel) "Ocultar" else "Mostrar", fontSize = 11.sp, color = paleta.primaria)
+                }
+            },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth(),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = paleta.primaria,
+                unfocusedBorderColor = paleta.borda,
+                focusedContainerColor = paleta.superficie,
+                unfocusedContainerColor = paleta.superficie
+            )
+        )
+    }
+}
+
+@Composable
+private fun TelaLogin(
+    paleta: PaletaAtiva,
+    onVoltar: () -> Unit,
+    onCriar: () -> Unit,
+    onRecuperar: () -> Unit,
+    onTestar: () -> Unit,
+    onEntrar: (String, String) -> Boolean
+) {
+    var email by rememberSaveable { mutableStateOf("") }
+    var senha by remember { mutableStateOf("") }
+    var erro by remember { mutableStateOf("") }
+
+    Column(
+        modifier = Modifier.fillMaxSize()
+            .background(Brush.verticalGradient(listOf(paleta.suave, paleta.fundo, paleta.superficie)))
+            .imePadding().verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 16.dp)
+    ) {
+        TopoVoltar("←  Voltar à abertura", paleta, onVoltar)
+        Spacer(Modifier.height(16.dp))
+        CabecalhoAutenticacao("♡", "Que bom ter você de volta!", "Acesse seu espaço de estudos ou continue direto.", paleta)
+        Spacer(Modifier.height(22.dp))
+        CaixaAutenticacao(paleta) {
+            CampoDeEmail(email, paleta) { email = it; erro = "" }
+            Spacer(Modifier.height(12.dp))
+            CampoDeSenha(valor = senha, paleta = paleta, aoMudar = { senha = it; erro = "" })
+            if (erro.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Text(erro, color = Color(0xFFCB3D60), fontSize = 12.sp)
+            }
+            Spacer(Modifier.height(18.dp))
+            BotaoPrincipal("Entrar no StudyTime  →", paleta = paleta) {
+                erro = when {
+                    !Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() -> "Digite um e-mail válido."
+                    senha.length < 6 -> "A senha precisa ter pelo menos 6 caracteres."
+                    else -> ""
+                }
+                if (erro.isEmpty() && !onEntrar(email, senha)) {
+                    erro = "E-mail ou senha não conferem. Crie uma conta ou entre diretamente."
+                }
+            }
+            TextButton(onClick = onRecuperar, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                Text("Esqueci minha senha", color = paleta.primaria, fontWeight = FontWeight.Bold)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                Text("Ainda não tem conta?", fontSize = 12.sp, color = paleta.cinza)
+                TextButton(onClick = onCriar) { Text("Criar conta", color = paleta.primaria, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        TextButton(onClick = onTestar, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+            Text("Continuar direto para o app  →", color = paleta.primaria, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun TelaCadastro(
+    paleta: PaletaAtiva,
+    onVoltar: () -> Unit,
+    onEntrar: () -> Unit,
+    onCriar: (String, String, String) -> Unit
+) {
+    var nome by rememberSaveable { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf("") }
+    var senha by remember { mutableStateOf("") }
+    var repetir by remember { mutableStateOf("") }
+    var erro by remember { mutableStateOf("") }
+
+    Column(
+        modifier = Modifier.fillMaxSize()
+            .background(Brush.verticalGradient(listOf(paleta.suave, paleta.fundo, paleta.superficie)))
+            .imePadding().verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 16.dp)
+    ) {
+        TopoVoltar("←  Voltar à abertura", paleta, onVoltar)
+        Spacer(Modifier.height(12.dp))
+        CabecalhoAutenticacao("✦", "Comece sua jornada", "Crie seu espaço de estudos e organize sua aprendizagem.", paleta)
+        Spacer(Modifier.height(20.dp))
+        CaixaAutenticacao(paleta) {
+            Text("Nome", color = paleta.texto, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(6.dp))
+            OutlinedTextField(
+                value = nome, onValueChange = { nome = it; erro = "" },
+                placeholder = { Text("Como você quer ser chamado(a)?", fontSize = 13.sp) },
+                singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(11.dp))
+            CampoDeEmail(email, paleta) { email = it; erro = "" }
+            Spacer(Modifier.height(11.dp))
+            CampoDeSenha(valor = senha, paleta = paleta, aoMudar = { senha = it; erro = "" })
+            Spacer(Modifier.height(11.dp))
+            CampoDeSenha(
+                valor = repetir,
+                paleta = paleta,
+                aoMudar = { repetir = it; erro = "" },
+                rotulo = "Confirme a senha"
+            )
+            if (erro.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Text(erro, color = Color(0xFFCB3D60), fontSize = 12.sp)
+            }
+            Spacer(Modifier.height(18.dp))
+            BotaoPrincipal("Criar conta  →", paleta = paleta) {
+                erro = when {
+                    nome.isBlank() -> "Digite seu nome."
+                    !Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() -> "Digite um e-mail válido."
+                    senha.length < 6 -> "A senha precisa ter pelo menos 6 caracteres."
+                    senha != repetir -> "As senhas não coincidem."
+                    else -> ""
+                }
+                if (erro.isEmpty()) onCriar(nome, email, senha)
+            }
+            TextButton(onClick = onEntrar, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                Text("←  Já tenho conta — Entrar", color = paleta.primaria, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TelaRecuperar(paleta: PaletaAtiva, onVoltar: () -> Unit) {
+    var email by rememberSaveable { mutableStateOf("") }
+    var mensagem by remember { mutableStateOf("") }
+
+    Column(
+        modifier = Modifier.fillMaxSize()
+            .background(Brush.verticalGradient(listOf(paleta.suave, paleta.fundo, paleta.superficie)))
+            .imePadding().verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 16.dp)
+    ) {
+        TopoVoltar("←  Voltar ao login", paleta, onVoltar)
+        Spacer(Modifier.height(24.dp))
+        CabecalhoAutenticacao("✉", "Recuperar senha", "Informe seu e-mail para receber instruções de acesso.", paleta)
+        Spacer(Modifier.height(22.dp))
+        CaixaAutenticacao(paleta) {
+            CampoDeEmail(email, paleta) { email = it; mensagem = "" }
+            Spacer(Modifier.height(16.dp))
+            BotaoPrincipal("Enviar solicitação", paleta = paleta) {
+                mensagem = if (!Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) {
+                    "Informe um e-mail válido."
+                } else {
+                    "Solicitação registrada para ${email.trim()}. Confira sua caixa de entrada ou tente novamente em instantes."
+                }
+            }
+            if (mensagem.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                Text(mensagem, fontSize = 12.sp, color = paleta.primaria, lineHeight = 18.sp)
+            }
+        }
+    }
+}
+
+private data class PerguntaDoStudyTime(val enunciado: String, val alternativas: List<String>)
+private data class MetodoDoStudyTime(val nome: String, val explicacao: String, val primeiroPasso: String)
+
+private val metodosDoStudyTime = listOf(
+    MetodoDoStudyTime("Recuperação Ativa", "Ajuda a praticar a lembrança das informações sem consultar imediatamente o material.", "Após estudar, feche o material e tente responder 3 perguntas de memória."),
+    MetodoDoStudyTime("Repetição Espaçada", "Distribui revisões ao longo de vários dias para reforçar o que foi estudado.", "Revise brevemente hoje, depois em alguns dias, ajustando os intervalos conforme suas dificuldades."),
+    MetodoDoStudyTime("Elaboração", "Aprofunda a compreensão ao explicar por que algo acontece e relacioná-lo a conhecimentos prévios.", "Explique o assunto com suas palavras e crie um exemplo do cotidiano."),
+    MetodoDoStudyTime("Estudo Intercalado", "Alterna tipos de exercícios ou assuntos relacionados durante uma sessão de estudo.", "Faça um pequeno bloco de questões de um assunto e alterne com outro tipo de problema."),
+    MetodoDoStudyTime("Pomodoro", "Organiza o estudo em blocos de concentração com pausas programadas.", "Comece com 25 minutos de foco e 5 minutos de pausa, ajustando à sua rotina.")
+)
+
+private val perguntasDoStudyTime = listOf(
+    PerguntaDoStudyTime("Quando você precisa aprender um assunto que nunca estudou, qual é sua maior dificuldade?", listOf("Tenho dificuldade para lembrar o que acabei de ler ou assistir.", "Consigo entender inicialmente, mas depois de alguns dias esqueço quase tudo.", "Leio ou assisto às explicações, mas tenho dificuldade para entender o significado do conteúdo.", "Tenho dificuldade para estudar diferentes disciplinas sem confundir os assuntos.", "Tenho dificuldade para começar e permanecer concentrado durante o estudo.")),
+    PerguntaDoStudyTime("Imagine que você passou uma hora estudando para uma prova. O que mais preocupa você?", listOf("Chegar à prova e não conseguir lembrar o que estudei.", "Esquecer o conteúdo porque não tive tempo de revisá-lo.", "Decorar informações sem realmente compreender o que elas significam.", "Não conseguir relacionar os diferentes assuntos que serão cobrados.", "Perder muito tempo estudando sem conseguir concluir o que planejei.")),
+    PerguntaDoStudyTime("Quando você termina de ler um capítulo de um livro ou apostila, o que costuma acontecer?", listOf("Tenho dificuldade para explicar o que acabei de ler sem olhar novamente.", "Entendo o conteúdo, mas provavelmente precisarei relê-lo depois para não esquecer.", "Consigo identificar algumas informações, mas não entendo como elas se relacionam.", "Sinto necessidade de comparar aquele assunto com outros conteúdos que estou estudando.", "Percebo que demorei muito para terminar a leitura e me distraí várias vezes.")),
+    PerguntaDoStudyTime("Se você tivesse apenas 30 minutos livres para estudar, qual seria sua maior preocupação?", listOf("Aproveitar esse tempo para descobrir quanto realmente consigo lembrar.", "Conseguir revisar um conteúdo antes que eu o esqueça.", "Entender pelo menos um conceito importante em vez de apenas ler várias páginas.", "Conseguir avançar em diferentes assuntos sem ficar preso a apenas um.", "Conseguir aproveitar os 30 minutos sem distrações ou interrupções.")),
+    PerguntaDoStudyTime("Quando você estuda para uma prova, qual dessas situações mais acontece com você?", listOf("Reconheço as respostas quando leio o material, mas tenho dificuldade para responder sozinho.", "Estudo bastante perto da prova, mas depois esqueço rapidamente o conteúdo.", "Consigo decorar algumas definições, mas não sei explicar o assunto com minhas próprias palavras.", "Tenho dificuldade quando a prova mistura questões de diferentes assuntos.", "Deixo tudo para a última hora porque tenho dificuldade para organizar meu tempo.")),
+    PerguntaDoStudyTime("Quando você precisa aprender algo que parece muito complicado, o que mais sente falta?", listOf("De oportunidades para testar se realmente consegui guardar as informações.", "De uma programação que me ajude a retomar o conteúdo em outros dias.", "De exemplos simples que expliquem o assunto de maneira mais clara.", "De conseguir dividir minha atenção entre diferentes conteúdos e atividades.", "De uma rotina que me ajude a estudar sem ficar cansado ou distraído rapidamente.")),
+    PerguntaDoStudyTime("Qual dessas situações mais representa sua relação com os resumos?", listOf("Faço resumos, mas tenho dificuldade para lembrar o conteúdo quando preciso responder perguntas.", "Faço resumos, mas raramente volto para revisá-los depois de alguns dias.", "Copio muitas informações, mas nem sempre consigo compreender o significado delas.", "Faço resumos de várias disciplinas, mas tenho dificuldade para alternar e relacionar os conteúdos.", "Gasto tanto tempo preparando resumos que acabo não conseguindo estudar tudo o que preciso.")),
+    PerguntaDoStudyTime("Imagine que você precisa estudar três disciplinas diferentes na mesma semana. Qual seria seu maior desafio?", listOf("Conseguir lembrar o que aprendi em cada uma delas.", "Não esquecer os conteúdos estudados nos primeiros dias da semana.", "Compreender os conceitos de cada disciplina e suas aplicações.", "Organizar a alternância entre as disciplinas sem ficar preso a apenas uma.", "Encontrar tempo suficiente e manter a concentração para estudar todas elas.")),
+    PerguntaDoStudyTime("Quando você percebe que não está aprendendo tão bem quanto gostaria, o que provavelmente está acontecendo?", listOf("Estou lendo bastante, mas quase nunca tento recuperar as informações sem consultar o material.", "Estudo um assunto uma única vez e depois passo muito tempo sem retomá-lo.", "Estou acumulando informações, mas não estou conseguindo compreender o que elas significam.", "Estou estudando sempre da mesma maneira, sem variar os assuntos e exercícios.", "Estou passando muito tempo tentando estudar, mas me distraio e não consigo manter a ritmo.")),
+    PerguntaDoStudyTime("Se você precisasse estudar um conteúdo extenso, qual dificuldade gostaria de resolver primeiro?", listOf("Saber se realmente consigo lembrar das informações mais importantes.", "Evitar esquecer as primeiras partes enquanto avanço para as próximas.", "Compreender o conteúdo sem precisar decorar cada frase.", "Conseguir alternar entre as partes do conteúdo e diferentes tipos de exercícios.", "Conseguir dividir o conteúdo em pequenas sessões para não me sentir sobrecarregado.")),
+    PerguntaDoStudyTime("Quando alguém pergunta o que você aprendeu depois de uma aula, o que geralmente acontece?", listOf("Sei que prestei atenção, mas tenho dificuldade para recordar o que foi explicado.", "Consigo lembrar de algumas coisas, mas vou esquecendo conforme os dias passam.", "Lembro de algumas palavras e definições, mas não consigo explicar o assunto de maneira clara.", "Lembro de partes diferentes, mas tenho dificuldade para relacionar os assuntos.", "Percebo que me distraí durante a aula e não consegui acompanhar tudo.")),
+    PerguntaDoStudyTime("Qual dessas situações mais prejudica sua rotina de estudos atualmente?", listOf("Não saber se realmente aprendi ou apenas reconheço as informações quando as vejo.", "Não conseguir manter uma rotina de revisão dos conteúdos.", "Ter dificuldade para compreender conteúdos teóricos e abstratos.", "Ter muitos assuntos para estudar e dificuldade para alterná-los.", "Ter pouco tempo disponível, procrastinar ou perder a concentração facilmente.")),
+    PerguntaDoStudyTime("Imagine que você acabou de aprender um conceito importante. O que gostaria de conseguir fazer?", listOf("Responder perguntas sobre ele sem precisar consultar minhas anotações.", "Lembrar desse conceito mesmo depois de vários dias ou semanas.", "Explicar o conceito para outra pessoa utilizando minhas próprias palavras.", "Reconhecer como esse conceito se relaciona com outros assuntos que estou estudando.", "Conseguir estudar esse conceito de maneira organizada, sem me sobrecarregar.")),
+    PerguntaDoStudyTime("Qual mudança mais ajudaria você a melhorar sua maneira de estudar?", listOf("Aprender a testar meus conhecimentos em vez de apenas reler os conteúdos.", "Aprender a revisar os conteúdos em momentos diferentes para não esquecê-los.", "Aprender a compreender os assuntos em vez de apenas copiar e decorar.", "Aprender a organizar diferentes disciplinas e atividades na mesma rotina.", "Aprender a administrar meu tempo e manter a concentração durante os estudos.")),
+    PerguntaDoStudyTime("Se o StudyTime pudesse ajudar você a resolver apenas um problema nos seus estudos, qual escolheria?", listOf("Quero conseguir lembrar do que estudo e responder perguntas sem depender das minhas anotações.", "Quero parar de esquecer os conteúdos depois de alguns dias.", "Quero compreender verdadeiramente o que estudo, em vez de apenas decorar.", "Quero aprender a estudar diferentes disciplinas e desenvolver minha capacidade de resolver problemas variados.", "Quero conseguir estudar mesmo tendo pouco tempo e dificuldade para manter a concentração."))
+)
+
+@Composable
+private fun TelaQuestionario(paleta: PaletaAtiva, onVoltar: () -> Unit, onConcluir: (String) -> Unit) {
+    var indice by rememberSaveable { mutableIntStateOf(0) }
+    var respostas by rememberSaveable { mutableStateOf(List(perguntasDoStudyTime.size) { -1 }) }
+    var mostrandoResultado by rememberSaveable { mutableStateOf(false) }
+    val scroll = rememberScrollState()
+    val contexto = LocalContext.current
+
+    LaunchedEffect(indice, mostrandoResultado) { scroll.scrollTo(0) }
+
+    val quantidadeRespondida = respostas.count { it >= 0 }
+    val contagem = IntArray(5)
+    respostas.forEach { opcao -> if (opcao in 0..4) contagem[opcao]++ }
+    val maximo = contagem.maxOrNull() ?: 0
+    val recomendados = metodosDoStudyTime.filterIndexed { i, _ -> maximo > 0 && contagem[i] == maximo }
+    val nomesRecomendados = recomendados.joinToString(" + ") { it.nome }
+
+    Column(
+        modifier = Modifier.fillMaxSize().background(
+            Brush.verticalGradient(listOf(paleta.suave, paleta.fundo, paleta.superficie))
+        )
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(onClick = onVoltar) { Text("←  Voltar", color = paleta.primaria, fontWeight = FontWeight.Bold) }
+            Spacer(Modifier.weight(1f))
+            Text("StudyTime", color = paleta.texto, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.width(72.dp))
+        }
+
+        if (!mostrandoResultado) {
+            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Seu perfil de estudos", color = paleta.primaria, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.weight(1f))
+                Text("${indice + 1} de ${perguntasDoStudyTime.size}", color = paleta.cinza, fontSize = 12.sp)
+            }
+            Spacer(Modifier.height(8.dp))
+            LinearProgressIndicator(
+                progress = { (indice + 1).toFloat() / perguntasDoStudyTime.size },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp).height(8.dp).clip(RoundedCornerShape(99.dp)),
+                color = paleta.primaria,
+                trackColor = paleta.suave
+            )
+        }
+
+        Column(modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(horizontal = 20.dp, vertical = 14.dp)) {
+            if (!mostrandoResultado) {
+                Text("Vamos descobrir como estudar melhor?", fontSize = 23.sp, color = paleta.texto, fontWeight = FontWeight.ExtraBold, lineHeight = 29.sp)
+                Spacer(Modifier.height(6.dp))
+                Text("Responda com sinceridade. Não existem respostas certas ou erradas.", color = paleta.cinza, fontSize = 13.sp, lineHeight = 20.sp)
+                Spacer(Modifier.height(16.dp))
+
+                Surface(color = paleta.superficie, shape = RoundedCornerShape(22.dp), shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(18.dp)) {
+                        Text("PERGUNTA ${indice + 1}", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = paleta.primaria)
+                        Spacer(Modifier.height(8.dp))
+                        Text(perguntasDoStudyTime[indice].enunciado, fontSize = 17.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold, color = paleta.texto)
+                        Spacer(Modifier.height(16.dp))
+                        perguntasDoStudyTime[indice].alternativas.forEachIndexed { posicao, alternativa ->
+                            val selecionada = respostas[indice] == posicao
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)
+                                    .border(1.5.dp, if (selecionada) paleta.primaria else paleta.borda, RoundedCornerShape(16.dp))
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(if (selecionada) paleta.suave else paleta.superficie)
+                                    .clickable { respostas = respostas.toMutableList().also { it[indice] = posicao } }
+                                    .padding(horizontal = 13.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                Box(
+                                    Modifier.size(28.dp).clip(CircleShape).background(if (selecionada) paleta.primaria else paleta.suave),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(('A' + posicao).toString(), color = if (selecionada) Color.White else paleta.primaria, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                Text(alternativa, color = paleta.texto, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Text("$quantidadeRespondida de ${perguntasDoStudyTime.size} perguntas respondidas", color = paleta.cinza, fontSize = 12.sp)
+            } else {
+                Text("Seu ponto de partida", fontWeight = FontWeight.ExtraBold, fontSize = 26.sp, color = paleta.texto)
+                Spacer(Modifier.height(8.dp))
+                Text("Com base nas suas escolhas, estas são as técnicas que podem ajudar sua rotina.", fontSize = 13.sp, lineHeight = 19.sp, color = paleta.cinza)
+                Spacer(Modifier.height(18.dp))
+                recomendados.forEach { metodo ->
+                    Surface(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp), shape = RoundedCornerShape(20.dp), color = paleta.superficie, shadowElevation = 4.dp) {
+                        Column(Modifier.padding(18.dp)) {
+                            Text(if (recomendados.size > 1) "MÉTODO EMPATADO" else "MÉTODO RECOMENDADO", color = paleta.primaria, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(6.dp))
+                            Text(metodo.nome, color = paleta.texto, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                            Spacer(Modifier.height(8.dp))
+                            Text(metodo.explicacao, color = paleta.cinza, fontSize = 14.sp, lineHeight = 21.sp)
+                            Spacer(Modifier.height(12.dp))
+                            Text("Comece assim:", fontWeight = FontWeight.Bold, color = paleta.texto, fontSize = 13.sp)
+                            Text(metodo.primeiroPasso, color = paleta.texto, fontSize = 13.sp, lineHeight = 20.sp)
+                        }
+                    }
+                }
+                Text("Suas respostas por método", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = paleta.texto)
+                Spacer(Modifier.height(10.dp))
+                metodosDoStudyTime.forEachIndexed { i, metodo ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(metodo.nome, modifier = Modifier.weight(1f), color = paleta.texto, fontSize = 12.sp)
+                        Text("${contagem[i]} / 15", color = paleta.cinza, fontSize = 12.sp)
+                    }
+                    Spacer(Modifier.height(5.dp))
+                    LinearProgressIndicator(
+                        progress = { contagem[i] / 15f },
+                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)),
+                        color = paleta.primaria,
+                        trackColor = paleta.suave
+                    )
+                    Spacer(Modifier.height(12.dp))
+                }
+                OutlinedButton(
+                    onClick = {
+                        respostas = List(perguntasDoStudyTime.size) { -1 }
+                        indice = 0
+                        mostrandoResultado = false
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp)
+                ) { Text("Refazer questionário", color = paleta.primaria) }
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().background(paleta.superficie).padding(horizontal = 20.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (!mostrandoResultado) {
+                if (indice > 0) {
+                    OutlinedButton(onClick = { indice-- }, modifier = Modifier.weight(1f).height(50.dp), shape = RoundedCornerShape(14.dp)) {
+                        Text("← Anterior", color = paleta.primaria)
+                    }
+                }
+                Button(
+                    onClick = { if (indice == perguntasDoStudyTime.lastIndex) mostrandoResultado = true else indice++ },
+                    enabled = respostas[indice] != -1,
+                    modifier = Modifier.weight(1.5f).height(50.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = paleta.primaria)
+                ) { Text(if (indice == perguntasDoStudyTime.lastIndex) "Ver resultado" else "Continuar →") }
+            } else {
+                Button(
+                    onClick = {
+                        contexto.getSharedPreferences("studytime_questionario", Context.MODE_PRIVATE)
+                            .edit()
+                            .putString("metodo", nomesRecomendados)
+                            .putString("respostas", respostas.joinToString(","))
+                            .apply()
+                        onConcluir(nomesRecomendados)
+                    },
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = paleta.primaria)
+                ) { Text("Ir para o StudyTime  →") }
+            }
+        }
+    }
+}
+
+private data class AulaST(val titulo: String, val duracao: String, val explicacao: String, val exemplo: String, val exercicio: String, val resposta: String)
+private data class MateriaST(val nome: String, val descricao: String, val aulas: List<AulaST>)
+
+private val bibliotecaST = listOf(
+    MateriaST("Matemática", "Números, álgebra e porcentagens", listOf(
+        AulaST("Frações na prática", "10 min", "Uma fração representa partes iguais de um todo. O numerador indica quantas partes consideramos e o denominador indica em quantas partes iguais o todo foi dividido.", "1/2 + 1/4 = 2/4 + 1/4 = 3/4. Primeiro, escrevemos as frações com o mesmo denominador.", "Quanto é 1/2 + 1/4?", "3/4"),
+        AulaST("Equações do 1º grau", "12 min", "Uma equação do primeiro grau possui uma incógnita elevada à potência 1. Resolver é encontrar o valor que torna os dois lados iguais.", "3x + 5 = 20 → 3x = 15 → x = 5.", "Se 2x + 4 = 14, quanto vale x?", "5"),
+        AulaST("Porcentagem no cotidiano", "10 min", "Porcentagem representa uma parte de cada cem e aparece em descontos, aumentos e pesquisas.", "20% de 150 = 0,20 × 150 = 30.", "Quanto é 10% de 250?", "25")
+    )),
+    MateriaST("Português", "Leitura, gramática e escrita", listOf(
+        AulaST("Interpretação de texto", "10 min", "Interpretar é compreender informações explícitas e fazer inferências sustentadas pelo texto. Diferencie o que está escrito do que é apenas uma possibilidade.", "Se o texto diz que Ana levou um guarda-chuva porque o céu estava escuro, não podemos afirmar que choveu.", "Interpretar é repetir palavras sem compreender?", "Não"),
+        AulaST("Classes de palavras", "11 min", "Substantivos nomeiam seres, objetos e ideias. Adjetivos caracterizam substantivos. Verbos expressam ações, estados e fenômenos.", "Em “A menina curiosa estuda”, menina é substantivo, curiosa é adjetivo e estuda é verbo.", "Na frase “livro interessante”, qual é o adjetivo?", "Interessante"),
+        AulaST("Concordância verbal", "11 min", "O verbo geralmente concorda com o sujeito em pessoa e número. Identifique o sujeito antes de escolher a forma verbal.", "A estudante chegou. As estudantes chegaram.", "Qual forma concorda com “As meninas”?", "Brincam")
+    )),
+    MateriaST("Biologia", "Vida, células e hereditariedade", listOf(
+        AulaST("Células e suas funções", "12 min", "A célula é a unidade básica dos seres vivos. Membrana, citoplasma e material genético participam da organização celular.", "As mitocôndrias participam da respiração celular e da produção de ATP.", "Qual organela participa da produção de ATP?", "Mitocôndria"),
+        AulaST("Fotossíntese", "12 min", "A fotossíntese transforma energia luminosa em energia química. Plantas usam água e gás carbônico para formar compostos orgânicos e liberar oxigênio.", "Luz + água + CO₂ → glicose + O₂ (representação simplificada).", "Qual é a fonte de energia da fotossíntese?", "Luz"),
+        AulaST("Introdução à genética", "12 min", "A genética estuda a hereditariedade. O DNA contém informações genéticas e genes são segmentos de DNA.", "Alelos são versões diferentes de um mesmo gene.", "Como são chamadas versões de um mesmo gene?", "Alelos")
+    )),
+    MateriaST("História", "Processos e mudanças históricas", listOf(
+        AulaST("Brasil no período colonial", "12 min", "A colonização portuguesa começou no século XVI e envolveu exploração econômica, conflitos, resistência indígena e escravização de africanos.", "A produção açucareira teve grande importância em áreas do litoral colonial.", "Qual atividade econômica marcou parte do período colonial?", "Produção de açúcar"),
+        AulaST("Independência do Brasil", "12 min", "A Independência foi proclamada em 7 de setembro de 1822, após um processo político. A separação não encerrou desigualdades sociais nem a escravidão.", "A independência política e as transformações sociais não ocorreram de forma equivalente.", "Em que ano ocorreu a proclamação?", "1822"),
+        AulaST("Revolução Industrial", "11 min", "A Primeira Revolução Industrial começou na Grã-Bretanha no século XVIII e transformou produção, trabalho, transportes e cidades.", "Máquinas a vapor foram usadas em fábricas e transportes.", "Onde começou a Primeira Revolução Industrial?", "Grã-Bretanha")
+    )),
+    MateriaST("Física", "Movimento, forças e energia", listOf(
+        AulaST("Velocidade média", "11 min", "A velocidade escalar média relaciona a distância percorrida ao tempo: v = distância ÷ tempo. Use unidades compatíveis.", "100 metros em 20 segundos correspondem a 5 m/s.", "Uma pessoa percorre 60 m em 12 s. Qual a velocidade média?", "5 m/s"),
+        AulaST("Força e aceleração", "12 min", "A segunda lei de Newton relaciona força resultante, massa e aceleração: F = m × a.", "3 kg × 2 m/s² = 6 N.", "Qual a força para 4 kg e 3 m/s²?", "12 N"),
+        AulaST("Energia cinética", "12 min", "Energia cinética é a energia associada ao movimento. No modelo clássico, Ec = (m × v²) ÷ 2.", "Para 2 kg a 3 m/s: Ec = (2 × 9) ÷ 2 = 9 J.", "Se a velocidade dobra, a energia cinética fica quantas vezes maior?", "Quatro")
+    )),
+    MateriaST("Programação", "Lógica e Kotlin para começar", listOf(
+        AulaST("Variáveis em Kotlin", "10 min", "Em Kotlin, val declara uma referência que não pode ser reatribuída; var permite atribuir outro valor. O compilador pode inferir o tipo.", "val curso = \"Kotlin\"; var pontos = 10; pontos = 12.", "Qual palavra permite reatribuir um valor?", "var"),
+        AulaST("Condições com if", "11 min", "Estruturas condicionais executam blocos diferentes conforme uma condição seja verdadeira ou falsa.", "if (nota >= 7) { println(\"Aprovado\") } else { println(\"Revisar\") }", "Quando o bloco if é executado?", "Quando a condição é verdadeira"),
+        AulaST("Funções em Kotlin", "12 min", "Funções agrupam instruções reutilizáveis, podem receber parâmetros e retornar resultados. São declaradas com fun.", "fun somar(a: Int, b: Int): Int { return a + b }", "Qual palavra declara uma função?", "fun")
+    ))
+)
+
+private val flashcardsPadrao = listOf(
+    "O que é Recuperação Ativa?::Tentar lembrar do conteúdo sem olhar o material antes de conferir.",
+    "Qual a fórmula da velocidade média?::Velocidade média = distância ÷ tempo.",
+    "Em Kotlin, qual a diferença entre val e var?::val não é reatribuída; var pode receber novo valor.",
+    "Qual organela participa da produção de ATP?::A mitocôndria."
+)
+
+private data class ConquistaRegra(val id: String, val titulo: String, val descricao: String, val recompensaItem: String, val pontosBonus: Int, val atingida: Boolean)
+
+private fun carregarBitmapSeguro(ctx: Context, uriStr: String): ImageBitmap? {
+    if (uriStr.isBlank()) return null
+    return try {
+        val uri = Uri.parse(uriStr)
+        ctx.contentResolver.openInputStream(uri)?.use { stream -> BitmapFactory.decodeStream(stream)?.asImageBitmap() }
+    } catch (_: Exception) {
+        null
+    }
+}
+
+@Composable
+internal fun StudyTimeCompleto(
+    paleta: PaletaAtiva,
+    nome: String,
+    metodo: String,
+    temaNome: String,
+    modoNoturno: Boolean,
+    fonteNome: String,
+    fonteEscala: Float,
+    onChangeAppearance: (String, Boolean, String, Float) -> Unit,
+    onQuestionario: () -> Unit,
+    onSair: () -> Unit
+) {
+    val ctx = LocalContext.current
+    val prefs = remember { ctx.getSharedPreferences("studytime_dados_completos", Context.MODE_PRIVATE) }
+
+    var rota by rememberSaveable { mutableStateOf("home") }
+    var aba by rememberSaveable { mutableStateOf("home") }
+    var tituloMateria by rememberSaveable { mutableStateOf("Matemática") }
+    var indiceAula by rememberSaveable { mutableIntStateOf(0) }
+    var busca by rememberSaveable { mutableStateOf("") }
+    var aviso by remember { mutableStateOf("") }
+
+    var energia by rememberSaveable { mutableStateOf(prefs.getString("energia", "Média") ?: "Média") }
+    var minuto by rememberSaveable { mutableIntStateOf(prefs.getInt("minutos", 0)) }
+    var sessoes by rememberSaveable { mutableIntStateOf(prefs.getInt("sessoes", 0)) }
+    var acertos by rememberSaveable { mutableIntStateOf(prefs.getInt("acertos", 0)) }
+    var diasAtivos by rememberSaveable { mutableIntStateOf(prefs.getInt("dias_ativos", 1).coerceAtLeast(1)) }
+    var ultimoDia by rememberSaveable { mutableStateOf(prefs.getString("ultimo_dia", hojeIso()) ?: hojeIso()) }
+
+    var tarefas by remember { mutableStateOf(prefs.getString("tarefas", "")!!.split("|||").filter { it.isNotBlank() }) }
+    var materias by remember { mutableStateOf(prefs.getString("materias", "")!!.split("|||").filter { it.isNotBlank() }) }
+    var materiaisExtras by remember { mutableStateOf(prefs.getString("materiais_extras", "")!!.split("|||").filter { it.contains("::") }) }
+    var horarios by remember { mutableStateOf(prefs.getString("horarios", "")!!.split("|||").filter { it.isNotBlank() }) }
+    var lembretes by remember {
+        mutableStateOf(prefs.getString("lembretes", "")!!.split("|||").filter { it.contains("::") }.ifEmpty {
+            listOf("19:00::Iniciar bloco de estudos::1", "21:00::Revisar flashcards e caderno de erros::1")
+        })
+    }
+    var flashcards by remember {
+        mutableStateOf(prefs.getString("cards", "")!!.split("|||").filter { it.contains("::") }.ifEmpty { flashcardsPadrao })
+    }
+    var feynmanNotas by remember { mutableStateOf(prefs.getString("feynman", "")!!.split("|||").filter { it.contains("::") }) }
+    var cornellNotas by remember { mutableStateOf(prefs.getString("cornell", "")!!.split("|||").filter { it.contains("::") }) }
+    var erros by remember { mutableStateOf(prefs.getString("erros", "")!!.split("|||").filter { it.contains("::") }) }
+    var metas by remember { mutableStateOf(prefs.getString("metas", "")!!.split("|||").filter { it.isNotBlank() }) }
+    var sessoesTexto by remember { mutableStateOf(prefs.getString("historico", "")!!.split("|||").filter { it.isNotBlank() }) }
+    var itensResgateFeitos by remember { mutableStateOf(prefs.getString("resgate_feitos", "")!!.split(",").filter { it.isNotBlank() }) }
+
+    var examName by rememberSaveable { mutableStateOf(prefs.getString("prova_nome", "") ?: "") }
+    var examDate by rememberSaveable { mutableStateOf(prefs.getString("prova_data", "") ?: "") }
+    var emergencyMinutes by rememberSaveable { mutableIntStateOf(prefs.getInt("emergencia_min", 45)) }
+
+    var selecionadoMetodo by rememberSaveable { mutableStateOf("Pomodoro") }
+    var segundos by rememberSaveable { mutableIntStateOf(25 * 60) }
+    var rodando by rememberSaveable { mutableStateOf(false) }
+
+    var virouCard by rememberSaveable { mutableStateOf(false) }
+    var cardIndex by rememberSaveable { mutableIntStateOf(0) }
+    var humor by rememberSaveable { mutableStateOf("🙂 Bem") }
+
+    var pontosBuddy by rememberSaveable { mutableIntStateOf(prefs.getInt("buddy", 1)) }
+    var carinhoBuddy by rememberSaveable { mutableIntStateOf(prefs.getInt("buddy_carinho", 1)) }
+    var alimentacaoBuddy by rememberSaveable { mutableIntStateOf(prefs.getInt("buddy_comida", 1)) }
+    var nomeBuddy by rememberSaveable { mutableStateOf(prefs.getString("buddy_nome", "Pipoca") ?: "Pipoca") }
+    var avatarPerfil by rememberSaveable { mutableStateOf(prefs.getString("avatar_perfil", "😊") ?: "😊") }
+    var fotoPerfilUri by rememberSaveable { mutableStateOf(prefs.getString("foto_perfil_uri", "") ?: "") }
+    var mascoteTipo by rememberSaveable { mutableStateOf(prefs.getString("buddy_tipo", "🦉") ?: "🦉") }
+    var roupaBuddy by rememberSaveable { mutableStateOf(prefs.getString("buddy_roupa", "🎀") ?: "🎀") }
+    var comidaBuddy by rememberSaveable { mutableStateOf(prefs.getString("buddy_comida_tipo", "🍎") ?: "🍎") }
+
+    var cardsConhecidos by rememberSaveable { mutableIntStateOf(prefs.getInt("cards_ok", 0)) }
+    var cardsRevisar by rememberSaveable { mutableIntStateOf(prefs.getInt("cards_rever", 0)) }
+    var fraseIndex by rememberSaveable { mutableIntStateOf(prefs.getInt("frase_idx", 0)) }
+    var indiceIntercalado by rememberSaveable { mutableIntStateOf(0) }
+
+    fun salvar() {
+        val hoje = hojeIso()
+        if (ultimoDia != hoje) { diasAtivos += 1; ultimoDia = hoje }
+        prefs.edit()
+            .putString("tarefas", tarefas.joinToString("|||"))
+            .putString("materias", materias.joinToString("|||"))
+            .putString("materiais_extras", materiaisExtras.joinToString("|||"))
+            .putString("horarios", horarios.joinToString("|||"))
+            .putString("lembretes", lembretes.joinToString("|||"))
+            .putString("cards", flashcards.joinToString("|||"))
+            .putString("feynman", feynmanNotas.joinToString("|||"))
+            .putString("cornell", cornellNotas.joinToString("|||"))
+            .putString("erros", erros.joinToString("|||"))
+            .putString("metas", metas.joinToString("|||"))
+            .putString("historico", sessoesTexto.joinToString("|||"))
+            .putString("resgate_feitos", itensResgateFeitos.joinToString(","))
+            .putInt("minutos", minuto).putInt("sessoes", sessoes).putInt("acertos", acertos)
+            .putInt("dias_ativos", diasAtivos).putString("ultimo_dia", ultimoDia)
+            .putString("energia", energia).putString("prova_nome", examName).putString("prova_data", examDate)
+            .putInt("emergencia_min", emergencyMinutes)
+            .putInt("buddy", pontosBuddy).putInt("buddy_carinho", carinhoBuddy).putInt("buddy_comida", alimentacaoBuddy)
+            .putString("buddy_nome", nomeBuddy).putString("avatar_perfil", avatarPerfil).putString("foto_perfil_uri", fotoPerfilUri)
+            .putString("buddy_tipo", mascoteTipo).putString("buddy_roupa", roupaBuddy).putString("buddy_comida_tipo", comidaBuddy)
+            .putInt("cards_ok", cardsConhecidos).putInt("cards_rever", cardsRevisar).putInt("frase_idx", fraseIndex)
+            .apply()
+    }
+
+    fun ir(p: String) {
+        rota = p
+        if (p in listOf("home", "planejar", "flashcards", "estudar", "perfil")) aba = p
+        busca = ""
+    }
+
+    val seletorFoto = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            try { ctx.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: SecurityException) {}
+            fotoPerfilUri = uri.toString(); salvar(); aviso = "Foto de perfil atualizada!"
+        }
+    }
+    val fotoBitmap = remember(fotoPerfilUri) { carregarBitmapSeguro(ctx, fotoPerfilUri) }
+
+    LaunchedEffect(rodando) {
+        while (rodando && segundos > 0) { delay(1000); segundos-- }
+        if (rodando && segundos == 0) {
+            rodando = false; minuto += if (selecionadoMetodo == "Pomodoro") 25 else 15; sessoes++; pontosBuddy++
+            sessoesTexto = sessoesTexto + "Sessão concluída · $selecionadoMetodo"; salvar()
+            aviso = "Sessão concluída! $nomeBuddy ganhou +1 ponto."
+        }
+    }
+
+    BackHandler(enabled = rota != "home") { ir(aba) }
+
+    val conquistas = remember(sessoes, minuto, diasAtivos, tarefas.size, cardsConhecidos, acertos) {
+        listOf(
+            ConquistaRegra("c1", "Primeiro passo", "Conclua 1 sessão de estudo.", "🎀", 2, sessoes >= 1),
+            ConquistaRegra("c2", "Foco constante", "Acumule 60 minutos de estudo.", "👑", 3, minuto >= 60),
+            ConquistaRegra("c3", "Constância em dia", "Esteja ativo por 3 dias ou mais.", "🧢", 3, diasAtivos >= 3),
+            ConquistaRegra("c4", "Organizador", "Tenha 3 ou mais tarefas planejadas.", "🕶️", 2, tarefas.size >= 3),
+            ConquistaRegra("c5", "Memória afiada", "Domine 3 flashcards ou acertos.", "✨", 4, (cardsConhecidos + acertos) >= 3)
+        )
+    }
+    val itensDesbloqueados = remember(conquistas) {
+        val base = mutableListOf("🎀", "👑", "🧢", "🕶️", "🧣", "✨")
+        conquistas.filter { it.atingida }.forEach { if (it.recompensaItem !in base) base.add(it.recompensaItem) }
+        base
+    }
+    val fraseAtual = frasesMotivacionais[fraseIndex.mod(frasesMotivacionais.size)]
+
+    Surface(Modifier.fillMaxSize(), color = paleta.fundo) {
+        Column(Modifier.fillMaxSize()) {
+            BarraSuperiorST(rota, aba, nome, avatarPerfil, fotoBitmap, paleta, { ir(aba) }, { ir("perfil") })
+            HorizontalDivider(color = paleta.borda)
+
+            val mod = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(18.dp)
+            when (rota) {
+                "home" -> RotaHomeST(mod, paleta, nome, metodo, fraseAtual, tarefas.size, minuto, sessoes, flashcards.size, nomeBuddy, mascoteTipo, roupaBuddy, pontosBuddy, onQuestionario, ::ir) { fraseIndex = (fraseIndex + 1) % frasesMotivacionais.size; salvar() }
+                "planejar" -> RotaPlanejarST(mod, paleta, tarefas.size, horarios.size, lembretes.count { it.endsWith("::1") }, examName, examDate, metas.size, energia, ::ir)
+                "flashcards" -> RotaFlashcardsST(mod, paleta, flashcards, cardIndex, virouCard, cardsConhecidos, cardsRevisar, { virouCard = !virouCard }, { cardIndex = it; virouCard = false }, { idx -> cardsRevisar++; val cur = flashcards[idx]; flashcards = flashcards.toMutableList().apply { removeAt(idx) } + cur; cardIndex = 0; virouCard = false; salvar() }, { cardsConhecidos++; acertos++; pontosBuddy++; cardIndex = (cardIndex + 1) % flashcards.size; virouCard = false; salvar() }) { p, r -> flashcards = flashcards + "$p::$r"; cardIndex = flashcards.lastIndex; virouCard = false; salvar(); aviso = "Flashcard criado!" }
+                "estudar" -> RotaEstudarST(mod, paleta, materias.size, materiaisExtras.size, feynmanNotas.size, cornellNotas.size, erros.size, ::ir)
+                "evolucao" -> RotaEvolucaoST(mod, paleta, minuto, sessoes, acertos, diasAtivos, conquistas, sessoesTexto, ::ir) { sessoesTexto = sessoesTexto - it; salvar() }
+                "conquistas" -> RotaConquistasST(mod, paleta, nomeBuddy, pontosBuddy, conquistas) { ir("buddy") }
+                "perfil" -> RotaPerfilST(mod, paleta, nome, metodo, fotoBitmap, fotoPerfilUri, avatarPerfil, conquistas, { seletorFoto.launch(arrayOf("image/*")) }, { fotoPerfilUri = ""; salvar() }, { fotoPerfilUri = ""; avatarPerfil = it; salvar() }, onQuestionario, ::ir, onSair)
+                "configuracoes" -> RotaConfiguracoesST(mod, paleta, temaNome, modoNoturno, fonteNome, fonteEscala, onChangeAppearance)
+                "buddy" -> RotaBuddyST(mod, paleta, fraseAtual, nomeBuddy, mascoteTipo, roupaBuddy, comidaBuddy, pontosBuddy, carinhoBuddy, alimentacaoBuddy, itensDesbloqueados, { fraseIndex = (fraseIndex + 1) % frasesMotivacionais.size; salvar() }, { nomeBuddy = it; salvar() }, { mascoteTipo = it; salvar() }, { roupaBuddy = it; salvar() }, { comidaBuddy = it; salvar() }, { carinhoBuddy++; salvar(); aviso = "$nomeBuddy adorou receber carinho!" }, { alimentacaoBuddy++; pontosBuddy++; salvar(); aviso = "$nomeBuddy comeu $comidaBuddy e ganhou +1 ponto!" }) { pontosBuddy++; salvar(); aviso = "$nomeBuddy se divertiu com você!" }
+                "emergencia" -> RotaEmergenciaST(mod, paleta, examName, examDate, emergencyMinutes, itensResgateFeitos, { emergencyMinutes = it; salvar() }, { examName = it }, { examDate = it }, { salvar(); aviso = "Plano de emergência atualizado!" }, { itensResgateFeitos = if (it in itensResgateFeitos) itensResgateFeitos - it else itensResgateFeitos + it; salvar() }, { selecionadoMetodo = "Emergência de Prova"; segundos = it * 60; rodando = true; ir("foco") }) { tarefas = tarefas + "Emergência ($emergencyMinutes min): $it"; salvar(); aviso = "Etapa adicionada às suas tarefas!" }
+                "horarios" -> RotaHorariosST(mod, paleta, horarios, { horarios = horarios + it; salvar() }) { horarios = horarios - it; salvar() }
+                "lembretes" -> RotaLembretesST(mod, paleta, lembretes, { lembretes = lembretes + it; salvar() }) { lembretes = it; salvar() }
+                "biblioteca" -> RotaBibliotecaST(mod, paleta, busca, { busca = it }) { tituloMateria = it; ir("materia") }
+                "materia" -> RotaMateriaST(mod, paleta, tituloMateria) { indiceAula = it; ir("aula") }
+                "aula" -> RotaAulaST(mod, paleta, tituloMateria, indiceAula) { acertos++; pontosBuddy++; sessoesTexto = sessoesTexto + "Aula concluída: $it"; salvar(); ir("materia") }
+                "minhas_materias" -> RotaMinhasMateriasST(mod, paleta, materias, materiaisExtras, { materias = materias + it; salvar() }, { materias = materias - it; salvar() }, { materiaisExtras = materiaisExtras + it; salvar() }) { materiaisExtras = materiaisExtras - it; salvar() }
+                "tarefas" -> RotaListaSimplesST(mod, paleta, "Minhas tarefas", "Nova tarefa", "Horário ou observação (opcional)", "Adicionar tarefa", "Tarefa", tarefas, { a, b -> tarefas = tarefas + if (b.isNotBlank()) "$a — $b" else a; salvar() }) { tarefas = tarefas - it; salvar() }
+                "provas" -> RotaProvasST(mod, paleta, examName, examDate, { examName = it }, { examDate = it }) { salvar(); aviso = "Avaliação salva!" }
+                "metas" -> RotaListaSimplesST(mod, paleta, "Missões e metas", "Nova meta", null, "Criar meta", "Meta", metas, { a, _ -> metas = metas + a; salvar() }) { metas = metas - it; salvar() }
+                "replanejar" -> RotaReplanejarST(mod, paleta, tarefas, { tarefas = tarefas.map { t -> if (t.startsWith("Replanejado · ")) t else "Replanejado · $t" }; horarios = horarios.map { h -> if (h.startsWith("Reagendado · ")) h else "Reagendado · $h" }; salvar(); aviso = "Rotina replanejada com sucesso!" }) { tarefas = tarefas - it; salvar() }
+                "energia" -> RotaEnergiaST(mod, paleta, energia) { energia = it; salvar() }
+                "feynman" -> RotaFeynmanST(mod, paleta, feynmanNotas, { feynmanNotas = feynmanNotas + it; salvar() }) { feynmanNotas = feynmanNotas - it; salvar() }
+                "cornell" -> RotaCornellST(mod, paleta, cornellNotas, { cornellNotas = cornellNotas + it; salvar() }) { cornellNotas = cornellNotas - it; salvar() }
+                "intercalado" -> RotaIntercaladoST(mod, paleta, materias, indiceIntercalado) { indiceIntercalado++; sessoesTexto = sessoesTexto + "Estudo intercalado: $it"; salvar() }
+                "foco" -> RotaFocoST(mod, paleta, selecionadoMetodo, segundos, rodando, { m -> selecionadoMetodo = m; segundos = if (m == "Pomodoro") 1500 else 900; rodando = false }, { rodando = !rodando }) { rodando = false; segundos = if (selecionadoMetodo == "Pomodoro") 1500 else 900 }
+                "questoes" -> RotaQuestoesST(mod, paleta, acertos) { acertos++; pontosBuddy++; sessoesTexto = sessoesTexto + "Acertou questão: $it"; salvar() }
+                "caderno" -> RotaCadernoST(mod, paleta, erros, { erros = erros + it; salvar() }) { erros = erros - it; salvar() }
+                "dificuldades" -> RotaDificuldadesST(mod, paleta, erros)
+                "avaliacao" -> RotaAvaliacaoST(mod, paleta, humor, { humor = it }) { sessoesTexto = sessoesTexto + "$humor · $it"; salvar(); aviso = "Avaliação salva!" }
+                "offline" -> RotaOfflineST(mod, paleta, ctx, tarefas, flashcards.size, minuto, sessoes)
+                else -> RotaGuiaST(mod, paleta) { ir("conquistas") }
+            }
+
+            RodapeST(rota, aba, paleta, ::ir)
+            if (aviso.isNotBlank()) {
+                AlertDialog(
+                    onDismissRequest = { aviso = "" },
+                    title = { Text("StudyTime", color = paleta.texto, fontWeight = FontWeight.Bold) },
+                    text = { Text(aviso, color = paleta.texto) },
+                    confirmButton = { TextButton(onClick = { aviso = "" }) { Text("OK", color = paleta.primaria, fontWeight = FontWeight.Bold) } }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BarraSuperiorST(rota: String, aba: String, nome: String, avatarPerfil: String, fotoBitmap: ImageBitmap?, paleta: PaletaAtiva, onVoltar: () -> Unit, onAbrirPerfil: () -> Unit) {
+    val subtitulo = when (rota) {
+        "home" -> "Seu momento de aprender começa aqui."
+        "planejar" -> "Organize seu tempo com tranquilidade."
+        "flashcards" -> "Pratique a memória com cartões rápidos."
+        "estudar" -> "Encontre o melhor caminho para aprender."
+        "evolucao" -> "Cada pequeno avanço conta."
+        "perfil" -> "Seu avatar, foto e atalhos rápidos."
+        "configuracoes" -> "Cores, modo noturno, fonte e tamanho."
+        "buddy" -> "Vista, alimente e motive-se com seu Buddy."
+        "emergencia" -> "Plano rápido e direto para provas próximas."
+        "horarios" -> "Seus dias e horários de estudo."
+        "lembretes" -> "Avisos para iniciar, cumprir e revisar."
+        "feynman" -> "Explique simples e identifique dúvidas."
+        "cornell" -> "Pistas, anotações e resumo estruturado."
+        "intercalado" -> "Alterne matérias para fixar melhor."
+        "conquistas" -> "Recompensas pelo seu progresso."
+        else -> "Continue sua jornada de aprendizagem."
+    }
+    Row(Modifier.fillMaxWidth().background(paleta.superficie).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (rota != "home" && rota !in listOf("planejar", "flashcards", "estudar", "perfil")) {
+            Box(Modifier.clip(RoundedCornerShape(12.dp)).background(paleta.suave).clickable(onClick = onVoltar).padding(horizontal = 10.dp, vertical = 8.dp)) {
+                Text("←", color = paleta.primaria, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            }
+            Spacer(Modifier.width(10.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Text("StudyTime", color = paleta.primaria, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
+            Text(subtitulo, color = paleta.cinza, fontSize = 11.sp, maxLines = 1)
+        }
+        Box(Modifier.size(40.dp).clip(CircleShape).background(paleta.suave).border(1.dp, paleta.borda, CircleShape).clickable(onClick = onAbrirPerfil), contentAlignment = Alignment.Center) {
+            AvatarUsuarioST(fotoBitmap, avatarPerfil, nome, paleta, 40)
+        }
+    }
+}
+
+@Composable
+private fun RodapeST(rota: String, aba: String, paleta: PaletaAtiva, onIr: (String) -> Unit) {
+    HorizontalDivider(color = paleta.borda)
+    if (rota in listOf("home", "planejar", "flashcards", "estudar", "perfil")) {
+        Row(Modifier.fillMaxWidth().background(paleta.superficie).padding(horizontal = 4.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+            listOf(Triple("home", "⌂", "Início"), Triple("planejar", "▦", "Planejar"), Triple("flashcards", "🗂️", "Cards"), Triple("estudar", "▤", "Estudar"), Triple("perfil", "○", "Perfil")).forEach { (id, ic, rot) ->
+                val ativa = rota == id
+                TextButton(onClick = { onIr(id) }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(ic, color = if (ativa) paleta.primaria else paleta.cinza, fontSize = 17.sp)
+                        Text(rot, color = if (ativa) paleta.primaria else paleta.cinza, fontSize = 10.sp, fontWeight = if (ativa) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
+                    }
+                }
+            }
+        }
+    } else {
+        Row(Modifier.fillMaxWidth().background(paleta.superficie).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = { onIr(aba) }) {
+                val destinoNome = when (aba) { "home" -> "Início"; "planejar" -> "Planejar"; "flashcards" -> "Flashcards"; "estudar" -> "Estudar"; else -> "Perfil" }
+                Text("←  Voltar para $destinoNome", color = paleta.primaria, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun RotaHomeST(modifier: Modifier, paleta: PaletaAtiva, nome: String, metodo: String, fraseAtual: String, tarefasCount: Int, minuto: Int, sessoes: Int, flashcardsCount: Int, nomeBuddy: String, mascoteTipo: String, roupaBuddy: String, pontosBuddy: Int, onQuestionario: () -> Unit, onIr: (String) -> Unit, onNovaFrase: () -> Unit) {
+    Column(modifier) {
+        Text(SimpleDateFormat("EEEE, d 'de' MMMM", Locale("pt", "BR")).format(Date()).replaceFirstChar { it.uppercase() }, color = paleta.cinza, fontSize = 11.sp)
+        Text("Olá, $nome ✨", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = paleta.texto)
+        Spacer(Modifier.height(12.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = paleta.primaria), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(20.dp)) {
+                Text("SEU PRÓXIMO PASSO", color = Color.White.copy(alpha = 0.85f), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(4.dp))
+                Text(if (metodo.isNotBlank()) "Seu aprendizado, no seu ritmo." else "Vamos descobrir seu jeito de estudar?", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Spacer(Modifier.height(6.dp))
+                Text(if (metodo.isNotBlank()) "Método recomendado: $metodo" else "Responda ao questionário de 15 perguntas para encontrar seu método.", color = Color.White.copy(alpha = 0.92f), fontSize = 12.sp)
+                Spacer(Modifier.height(14.dp))
+                Button(onClick = { if (metodo.isBlank()) onQuestionario() else onIr("foco") }, colors = ButtonDefaults.buttonColors(containerColor = Color.White), shape = RoundedCornerShape(13.dp)) {
+                    Text(if (metodo.isBlank()) "Responder questionário →" else "Iniciar sessão de foco →", color = paleta.primaria)
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = paleta.superficie), border = BorderStroke(1.dp, paleta.borda), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("✦ MOTIVAÇÃO DO DIA", color = paleta.primaria, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = onNovaFrase) { Text("Nova frase →", color = paleta.primaria, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                }
+                Text("“$fraseAtual”", color = paleta.texto, fontSize = 13.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium)
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Seu dia", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = paleta.texto)
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = { onIr("evolucao") }) { Text("Ver evolução →", color = paleta.primaria, fontSize = 11.sp) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            StatST("Tarefas", "$tarefasCount", paleta, Modifier.weight(1f))
+            StatST("Foco", "$minuto min", paleta, Modifier.weight(1f))
+            StatST("Sessões", "$sessoes", paleta, Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(16.dp))
+        Text("Acesso rápido", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = paleta.texto)
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            HomeTileST("🗂️", "Flashcards", "$flashcardsCount cartões", paleta, Modifier.weight(1f)) { onIr("flashcards") }
+            HomeTileST("🚨", "Emergência", "Modo prova", paleta, Modifier.weight(1f)) { onIr("emergencia") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            HomeTileST("📚", "Biblioteca", "6 matérias", paleta, Modifier.weight(1f)) { onIr("biblioteca") }
+            HomeTileST("⏱️", "Foco", "Cronômetro", paleta, Modifier.weight(1f)) { onIr("foco") }
+        }
+        Spacer(Modifier.height(14.dp))
+        Card(Modifier.fillMaxWidth().clickable { onIr("buddy") }, colors = CardDefaults.cardColors(containerColor = paleta.suave), shape = RoundedCornerShape(22.dp)) {
+            Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                MascoteVestidoST(mascoteTipo, roupaBuddy, 44, 20)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("$nomeBuddy está esperando por você", fontWeight = FontWeight.Bold, color = paleta.texto, fontSize = 14.sp)
+                    Text("Visual com $roupaBuddy · Nível ${1 + (pontosBuddy / 5)}", color = paleta.cinza, fontSize = 11.sp)
+                }
+                Text("→", color = paleta.primaria, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun RotaPlanejarST(modifier: Modifier, paleta: PaletaAtiva, tarefasCount: Int, horariosCount: Int, lembretesAtivos: Int, examName: String, examDate: String, metasCount: Int, energia: String, onIr: (String) -> Unit) {
+    Column(modifier) {
+        Text("Planejamento", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = paleta.texto)
+        Text("Organize sua rotina, horários, lembretes, provas e metas.", color = paleta.cinza, fontSize = 12.sp)
+        Spacer(Modifier.height(12.dp))
+        SectionTileST("🚨", "Modo Emergência de Prova", "Plano intensivo e cronograma rápido", paleta) { onIr("emergencia") }
+        SectionTileST("🗓️", "Organização de horários", "$horariosCount blocos de estudo agendados", paleta) { onIr("horarios") }
+        SectionTileST("🔔", "Lembretes e avisos", "$lembretesAtivos lembretes ativos", paleta) { onIr("lembretes") }
+        SectionTileST("✓", "Minhas tarefas", "$tarefasCount tarefas organizadas", paleta) { onIr("tarefas") }
+        SectionTileST("📆", "Próximas provas", if (examName.isBlank()) "Cadastre suas avaliações" else "$examName · ${dataFormatada(examDate)}", paleta) { onIr("provas") }
+        SectionTileST("🏆", "Missões e metas", "$metasCount metas ativas", paleta) { onIr("metas") }
+        SectionTileST("🔄", "Replanejar rotina", "Reorganize pendências e horários com calma", paleta) { onIr("replanejar") }
+        SectionTileST("☀️", "Estudo por disposição", "Energia atual: $energia", paleta) { onIr("energia") }
+    }
+}
+
+@Composable
+private fun RotaFlashcardsST(modifier: Modifier, paleta: PaletaAtiva, flashcards: List<String>, cardIndex: Int, virouCard: Boolean, cardsConhecidos: Int, cardsRevisar: Int, onToggleVirar: () -> Unit, onMudarIndex: (Int) -> Unit, onRever: (Int) -> Unit, onJaSei: () -> Unit, onAdicionar: (String, String) -> Unit) {
+    var perg by rememberSaveable { mutableStateOf("") }
+    var resp by rememberSaveable { mutableStateOf("") }
+    Column(modifier) {
+        Text("Flashcards e Revisão Espaçada", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = paleta.texto)
+        Text("Toque no cartão para virar e agende a revisão conforme seu domínio.", color = paleta.cinza, fontSize = 12.sp)
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatST("Cartões", "${flashcards.size}", paleta, Modifier.weight(1f))
+            StatST("Já sei", "$cardsConhecidos", paleta, Modifier.weight(1f))
+            StatST("Rever", "$cardsRevisar", paleta, Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(14.dp))
+        if (flashcards.isNotEmpty()) {
+            val idx = cardIndex.coerceIn(0, flashcards.lastIndex)
+            val partes = flashcards[idx].split("::", limit = 2)
+            Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onToggleVirar), colors = CardDefaults.cardColors(containerColor = paleta.superficie), border = BorderStroke(1.5.dp, paleta.primaria.copy(alpha = 0.45f)), shape = RoundedCornerShape(24.dp)) {
+                Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("CARTÃO ${idx + 1} DE ${flashcards.size}", fontSize = 10.sp, color = paleta.primaria, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(14.dp))
+                    Text(if (virouCard) "RESPOSTA" else "PERGUNTA", fontSize = 11.sp, color = paleta.cinza, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(8.dp))
+                    Text(if (virouCard) partes.getOrElse(1) { "" } else partes[0], fontSize = 19.sp, lineHeight = 26.sp, color = paleta.texto, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(14.dp))
+                    Text(if (virouCard) "Toque para voltar à pergunta" else "Toque para revelar a resposta", fontSize = 11.sp, color = paleta.cinza)
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                TextButton(onClick = { onMudarIndex((cardIndex - 1).coerceAtLeast(0)) }) { Text("← Anterior", color = paleta.primaria, fontWeight = FontWeight.Bold) }
+                TextButton(onClick = { onMudarIndex((cardIndex + 1).coerceAtMost(flashcards.lastIndex)) }) { Text("Próximo →", color = paleta.primaria, fontWeight = FontWeight.Bold) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { onRever(idx) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) { Text("Rever em 1 dia", color = paleta.primaria) }
+                Button(onClick = onJaSei, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = paleta.primaria)) { Text("Já sei (7d) ✓") }
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        SectionST("Criar novo flashcard", "Adicione suas próprias perguntas e respostas para revisar quando quiser.", paleta)
+        OutlinedTextField(value = perg, onValueChange = { perg = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Pergunta ou conceito") }, shape = RoundedCornerShape(14.dp))
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(value = resp, onValueChange = { resp = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Resposta ou explicação") }, shape = RoundedCornerShape(14.dp))
+        Spacer(Modifier.height(10.dp))
+        BotaoPrincipal("＋ Adicionar flashcard", paleta = paleta) {
+            if (perg.isNotBlank() && resp.isNotBlank()) { onAdicionar(perg.trim(), resp.trim()); perg = ""; resp = "" }
+        }
+    }
+}
+
+@Composable
+private fun RotaEstudarST(modifier: Modifier, paleta: PaletaAtiva, materiasCount: Int, materiaisExtrasCount: Int, feynmanCount: Int, cornellCount: Int, errosCount: Int, onIr: (String) -> Unit) {
+    Column(modifier) {
+        Text("Seu espaço de aprendizagem", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = paleta.texto)
+        Text("Métodos, biblioteca, prática, foco e caderno de erros.", color = paleta.cinza, fontSize = 12.sp)
+        Spacer(Modifier.height(12.dp))
+        SectionTileST("📚", "Biblioteca", "6 matérias, 18 aulas e exercícios", paleta) { onIr("biblioteca") }
+        SectionTileST("🗂️", "Minhas matérias e materiais", "$materiasCount matérias · $materiaisExtrasCount materiais extras", paleta) { onIr("minhas_materias") }
+        SectionTileST("⏱️", "Temporizador e foco", "Pomodoro e blocos concentrados", paleta) { onIr("foco") }
+        SectionTileST("💡", "Método Feynman", "$feynmanCount explicações simples salvas", paleta) { onIr("feynman") }
+        SectionTileST("📝", "Método Cornell", "$cornellCount anotações estruturadas", paleta) { onIr("cornell") }
+        SectionTileST("🔀", "Estudo intercalado", "Alterne matérias em sequência", paleta) { onIr("intercalado") }
+        SectionTileST("✍️", "Recuperação ativa e questões", "Teste sua memória sem consultar", paleta) { onIr("questoes") }
+        SectionTileST("📓", "Caderno de erros", "$errosCount pontos registrados", paleta) { onIr("caderno") }
+        SectionTileST("🚨", "Modo Emergência de Prova", "Plano rápido para provas próximas", paleta) { onIr("emergencia") }
+    }
+}
+
+@Composable
+private fun RotaEvolucaoST(modifier: Modifier, paleta: PaletaAtiva, minuto: Int, sessoes: Int, acertos: Int, diasAtivos: Int, conquistas: List<ConquistaRegra>, sessoesTexto: List<String>, onIr: (String) -> Unit, onExcluirHistorico: (String) -> Unit) {
+    val bonus = conquistas.filter { it.atingida }.sumOf { it.pontosBonus }
+    Column(modifier) {
+        Text("Sua evolução", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = paleta.texto)
+        Text("Acompanhe seu ritmo, conquistas e histórico real.", color = paleta.cinza, fontSize = 12.sp)
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatST("Foco", "$minuto min", paleta, Modifier.weight(1f))
+            StatST("Sessões", "$sessoes", paleta, Modifier.weight(1f))
+            StatST("Dias", "${diasAtivos}d", paleta, Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(12.dp))
+        GraficoSemanalST(paleta, minuto, sessoes, acertos)
+        Spacer(Modifier.height(14.dp))
+        SectionTileST("🏅", "Conquistas e recompensas", "${conquistas.count { it.atingida }}/${conquistas.size} desbloqueadas · +$bonus pts bônus", paleta) { onIr("conquistas") }
+        SectionTileST("💜", "Avaliar sessão", "Registre como foi estudar", paleta) { onIr("avaliacao") }
+        Text("Histórico real de estudos", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = paleta.texto)
+        Spacer(Modifier.height(6.dp))
+        if (sessoesTexto.isEmpty()) Text("Conclua sessões de foco, questões ou flashcards para ver seu histórico.", color = paleta.cinza, fontSize = 12.sp)
+        sessoesTexto.takeLast(6).reversed().forEach { ItemST(it, "Registro de estudo", paleta) { onExcluirHistorico(it) } }
+    }
+}
+
+@Composable
+private fun RotaConquistasST(modifier: Modifier, paleta: PaletaAtiva, nomeBuddy: String, pontosBuddy: Int, conquistas: List<ConquistaRegra>, onIrBuddy: () -> Unit) {
+    Column(modifier) {
+        Text("Conquistas e recompensas", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = paleta.texto)
+        Text("Ganhe pontos e itens para o $nomeBuddy ao avançar.", fontSize = 12.sp, color = paleta.cinza)
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatST("Pontos Buddy", "$pontosBuddy", paleta, Modifier.weight(1f))
+            StatST("Conquistas", "${conquistas.count { it.atingida }}/${conquistas.size}", paleta, Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(12.dp))
+        conquistas.forEach { c ->
+            Card(Modifier.fillMaxWidth().padding(vertical = 5.dp), colors = CardDefaults.cardColors(containerColor = if (c.atingida) paleta.suave else paleta.superficie), border = BorderStroke(1.dp, if (c.atingida) paleta.primaria else paleta.borda), shape = RoundedCornerShape(17.dp)) {
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(c.recompensaItem, fontSize = 26.sp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(c.titulo, fontWeight = FontWeight.Bold, color = paleta.texto, fontSize = 14.sp)
+                        Text(c.descricao, color = paleta.cinza, fontSize = 11.sp)
+                    }
+                    Text(if (c.atingida) "✓ +${c.pontosBonus}" else "Em progresso", color = if (c.atingida) paleta.primaria else paleta.cinza, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        BotaoPrincipal("Ir para o StudyBuddy →", paleta = paleta, onClick = onIrBuddy)
+    }
+}
+
+@Composable
+private fun RotaPerfilST(modifier: Modifier, paleta: PaletaAtiva, nome: String, metodo: String, fotoBitmap: ImageBitmap?, fotoPerfilUri: String, avatarPerfil: String, conquistas: List<ConquistaRegra>, onEscolherFoto: () -> Unit, onLimparFoto: () -> Unit, onSelecionarAvatar: (String) -> Unit, onQuestionario: () -> Unit, onIr: (String) -> Unit, onSair: () -> Unit) {
+    Column(modifier) {
+        Text("Meu perfil", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = paleta.texto)
+        Text("Escolha seu avatar, foto da galeria e acesse os atalhos abaixo.", color = paleta.cinza, fontSize = 12.sp)
+        Spacer(Modifier.height(14.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = paleta.superficie), border = BorderStroke(1.dp, paleta.borda), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(18.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(66.dp).clip(CircleShape).background(paleta.suave).border(2.dp, paleta.primaria, CircleShape), contentAlignment = Alignment.Center) {
+                        AvatarUsuarioST(fotoBitmap, avatarPerfil, nome, paleta, 66)
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(nome, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = paleta.texto)
+                        Text(if (metodo.isNotBlank()) "Método: $metodo" else "Método ainda não definido", fontSize = 12.sp, color = paleta.primaria, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = onEscolherFoto, shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
+                                Text("Escolher foto", color = paleta.primaria, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                            if (fotoPerfilUri.isNotBlank()) {
+                                TextButton(onClick = onLimparFoto, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
+                                    Text("Usar avatar", color = paleta.cinza, fontSize = 11.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                Text("Ou escolha um avatar rápido:", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = paleta.texto)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("😊", "🧑🏻‍🎓", "👩🏻‍🎓", "🦊", "🐼", "🐱").forEach { av ->
+                        val sel = fotoPerfilUri.isBlank() && avatarPerfil == av
+                        Box(Modifier.size(40.dp).clip(CircleShape).background(if (sel) paleta.primaria else paleta.suave).clickable { onSelecionarAvatar(av) }, contentAlignment = Alignment.Center) {
+                            Text(av, fontSize = 20.sp)
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        Text("Mais opções", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = paleta.texto)
+        Spacer(Modifier.height(8.dp))
+        SectionTileST("🧠", "Ver questionário e resultado", if (metodo.isBlank()) "Responder as 15 perguntas agora" else "Resultado atual: $metodo · Refazer", paleta, onQuestionario)
+        SectionTileST("🦉", "Meu StudyBuddy", "Vestir mascote, cuidar e ver frases", paleta) { onIr("buddy") }
+        SectionTileST("🏅", "Conquistas e recompensas", "${conquistas.count { it.atingida }}/${conquistas.size} desbloqueadas", paleta) { onIr("conquistas") }
+        SectionTileST("⚙️", "Configurações", "9 cores, modo noturno, fonte e tamanho", paleta) { onIr("configuracoes") }
+        SectionTileST("🚨", "Modo Emergência de Prova", "Cronograma rápido para provas", paleta) { onIr("emergencia") }
+        SectionTileST("💾", "Modo offline e backup", "Dados salvos localmente · Exportar resumo", paleta) { onIr("offline") }
+        SectionTileST("❔", "Como usar o StudyTime", "Dicas rápidas de organização", paleta) { onIr("guia") }
+        Spacer(Modifier.height(14.dp))
+        OutlinedButton(onClick = onSair, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp)) {
+            Text("←  Sair para a abertura", color = paleta.primaria, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun RotaConfiguracoesST(modifier: Modifier, paleta: PaletaAtiva, temaNome: String, modoNoturno: Boolean, fonteNome: String, fonteEscala: Float, onChangeAppearance: (String, Boolean, String, Float) -> Unit) {
+    Column(modifier) {
+        Text("Configurações", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = paleta.texto)
+        Text("Personalize cores, modo noturno, tipo de fonte e tamanho do texto.", color = paleta.cinza, fontSize = 12.sp)
+        Spacer(Modifier.height(14.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = paleta.superficie), border = BorderStroke(1.dp, paleta.borda), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Modo noturno", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = paleta.texto)
+                    Text("Reduz o brilho da tela para estudar à noite.", fontSize = 12.sp, color = paleta.cinza)
+                }
+                Switch(checked = modoNoturno, onCheckedChange = { onChangeAppearance(temaNome, it, fonteNome, fonteEscala) }, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = paleta.primaria))
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = paleta.superficie), border = BorderStroke(1.dp, paleta.borda), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp)) {
+                Text("Cor principal (${temasDisponiveis.size} opções)", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = paleta.texto)
+                Spacer(Modifier.height(10.dp))
+                temasDisponiveis.chunked(3).forEach { linha ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        linha.forEach { t ->
+                            val ativo = temaNome.equals(t.nome, ignoreCase = true)
+                            Row(modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(if (ativo) paleta.suave else paleta.superficieAlta).border(width = if (ativo) 2.dp else 1.dp, color = if (ativo) t.primaria else paleta.borda, shape = RoundedCornerShape(14.dp)).clickable { onChangeAppearance(t.nome, modoNoturno, fonteNome, fonteEscala) }.padding(horizontal = 8.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(16.dp).clip(CircleShape).background(t.primaria))
+                                Spacer(Modifier.width(6.dp))
+                                Text(t.nome, fontSize = 11.sp, fontWeight = if (ativo) FontWeight.Bold else FontWeight.Medium, color = paleta.texto, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = paleta.superficie), border = BorderStroke(1.dp, paleta.borda), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp)) {
+                Text("Estilo de fonte", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = paleta.texto)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("Padrão", "Serifada", "Monoespaçada").forEach { fn ->
+                        FilterChip(selected = fonteNome == fn, onClick = { onChangeAppearance(temaNome, modoNoturno, fn, fonteEscala) }, label = { Text(fn, fontFamily = fontePorNome(fn), fontSize = 11.sp) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = paleta.suave, selectedLabelColor = paleta.primaria))
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tamanho do texto", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = paleta.texto)
+                    Spacer(Modifier.weight(1f))
+                    Text("${(fonteEscala * 100).toInt()}%", color = paleta.primaria, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
+                Slider(value = fonteEscala, onValueChange = { onChangeAppearance(temaNome, modoNoturno, fonteNome, (((it * 20).toInt()) / 20f).coerceIn(0.85f, 1.3f)) }, valueRange = 0.85f..1.3f, colors = SliderDefaults.colors(thumbColor = paleta.primaria, activeTrackColor = paleta.primaria))
+            }
+        }
+    }
+}
+
+@Composable
+private fun RotaBuddyST(modifier: Modifier, paleta: PaletaAtiva, fraseAtual: String, nomeBuddy: String, mascoteTipo: String, roupaBuddy: String, comidaBuddy: String, pontosBuddy: Int, carinhoBuddy: Int, alimentacaoBuddy: Int, itensDesbloqueados: List<String>, onTrocarFrase: () -> Unit, onNomeChange: (String) -> Unit, onMascoteChange: (String) -> Unit, onRoupaChange: (String) -> Unit, onComidaChange: (String) -> Unit, onCarinho: () -> Unit, onAlimentar: () -> Unit, onBrincar: () -> Unit) {
+    Column(modifier) {
+        Text("Seu StudyBuddy", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = paleta.texto)
+        Text("Vista seu mascote, cuide dele e acompanhe suas frases de incentivo.", fontSize = 12.sp, color = paleta.cinza)
+        Spacer(Modifier.height(12.dp))
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = paleta.suave), border = BorderStroke(1.dp, paleta.borda), shape = RoundedCornerShape(26.dp)) {
+            Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                MascoteVestidoST(mascoteTipo, roupaBuddy, 82, 36)
+                Spacer(Modifier.height(10.dp))
+                Text(nomeBuddy, fontSize = 23.sp, fontWeight = FontWeight.Bold, color = paleta.texto)
+                Text("Vestindo $roupaBuddy · Nível ${1 + (pontosBuddy / 5)} · ${pontosBuddy % 5}/5 pts", color = paleta.primaria, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(8.dp))
+                LinearProgressIndicator(progress = { (pontosBuddy % 5) / 5f }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape), color = paleta.primaria, trackColor = paleta.superficie)
+                Spacer(Modifier.height(6.dp))
+                Text("Carinho: $carinhoBuddy   •   Alimentação: $alimentacaoBuddy", color = paleta.cinza, fontSize = 11.sp)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = paleta.superficie), border = BorderStroke(1.dp, paleta.borda), shape = RoundedCornerShape(20.dp)) {
+            Column(Modifier.padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("💬 FRASE MOTIVACIONAL", color = paleta.primaria, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = onTrocarFrase) { Text("Trocar frase →", color = paleta.primaria, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                }
+                Text("“$fraseAtual”", color = paleta.texto, fontSize = 13.sp, lineHeight = 20.sp)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(value = nomeBuddy, onValueChange = onNomeChange, modifier = Modifier.fillMaxWidth(), label = { Text("Nome do mascote") }, singleLine = true, shape = RoundedCornerShape(14.dp))
+        Spacer(Modifier.height(12.dp))
+        Text("Escolha o mascote", fontWeight = FontWeight.Bold, color = paleta.texto, fontSize = 13.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("🦉", "🐱", "🐶", "🐼", "🦊", "🐰").forEach { m -> FilterChip(selected = mascoteTipo == m, onClick = { onMascoteChange(m) }, label = { Text(m, fontSize = 18.sp) }) }
+        }
+        Spacer(Modifier.height(10.dp))
+        Text("Escolha o que vestir nele", fontWeight = FontWeight.Bold, color = paleta.texto, fontSize = 13.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            itensDesbloqueados.forEach { rp -> FilterChip(selected = roupaBuddy == rp, onClick = { onRoupaChange(rp) }, label = { Text(rp, fontSize = 18.sp) }) }
+        }
+        Spacer(Modifier.height(10.dp))
+        Text("Lanche favorito", fontWeight = FontWeight.Bold, color = paleta.texto, fontSize = 13.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("🍎", "🥕", "🍓", "🍌", "🍪").forEach { cm -> FilterChip(selected = comidaBuddy == cm, onClick = { onComidaChange(cm) }, label = { Text(cm, fontSize = 18.sp) }) }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            BuddyActionST("💜", "Carinho", "+1", paleta, Modifier.weight(1f), onClick = onCarinho)
+            BuddyActionST(comidaBuddy, "Alimentar", "+1 pt", paleta, Modifier.weight(1f), onClick = onAlimentar)
+        }
+        BuddyActionST("🎾", "Brincar", "+1 ponto", paleta, Modifier.fillMaxWidth(), onClick = onBrincar)
+    }
+}
+
+@Composable
+private fun RotaEmergenciaST(modifier: Modifier, paleta: PaletaAtiva, examName: String, examDate: String, emergencyMinutes: Int, itensResgateFeitos: List<String>, onEmergencyMinutesChange: (Int) -> Unit, onExamNameChange: (String) -> Unit, onExamDateChange: (String) -> Unit, onSalvarProva: () -> Unit, onToggleEtapa: (String) -> Unit, onIniciarFoco: (Int) -> Unit, onAdicionarTarefa: (String) -> Unit) {
+    val focoMin = (emergencyMinutes * 0.40f).toInt().coerceAtLeast(10)
+    val resumoMin = (emergencyMinutes * 0.25f).toInt().coerceAtLeast(5)
+    val questoesMin = (emergencyMinutes * 0.25f).toInt().coerceAtLeast(5)
+    val revisaoMin = (emergencyMinutes - focoMin - resumoMin - questoesMin).coerceAtLeast(5)
+    val diasRestantes = diasAte(examDate)
+    val etapas = listOf(
+        "e1" to "1. Conceitos essenciais ($focoMin min) — Foque nos tópicos mais cobrados.",
+        "e2" to "2. Explicação em voz alta ($resumoMin min) — Explique sem olhar o caderno.",
+        "e3" to "3. Resolução de questões ($questoesMin min) — Anote dúvidas no caderno de erros.",
+        "e4" to "4. Revisão relâmpago ($revisaoMin min) — Passe pelos flashcards essenciais."
+    )
+    Column(modifier) {
+        Card(colors = CardDefaults.cardColors(containerColor = paleta.primaria), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(20.dp)) {
+                Text("🚨 MODO EMERGÊNCIA DE PROVA", color = Color.White.copy(alpha = 0.85f), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                Spacer(Modifier.height(4.dp))
+                Text("Plano rápido e focado", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Spacer(Modifier.height(4.dp))
+                val infoProva = when {
+                    examName.isBlank() && diasRestantes == null -> "Defina o tempo disponível e o assunto principal para montar seu bloco de resgate."
+                    diasRestantes != null && diasRestantes >= 0 -> "${examName.ifBlank { "Sua prova" }} em $diasRestantes dia(s) (${dataFormatada(examDate)})."
+                    else -> "${examName.ifBlank { "Sua prova" }} · ${dataFormatada(examDate)}"
+                }
+                Text(infoProva, color = Color.White.copy(alpha = 0.92f), fontSize = 12.sp)
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = paleta.superficie), border = BorderStroke(1.dp, paleta.borda), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp)) {
+                Text("Quanto tempo você tem agora?", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = paleta.texto)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(25, 45, 60, 90).forEach { mins -> FilterChip(selected = emergencyMinutes == mins, onClick = { onEmergencyMinutesChange(mins) }, label = { Text("$mins min", fontWeight = FontWeight.Bold) }) }
+                }
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(value = examName, onValueChange = onExamNameChange, modifier = Modifier.fillMaxWidth(), label = { Text("Prova ou assunto prioritário") }, shape = RoundedCornerShape(14.dp))
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(value = examDate, onValueChange = onExamDateChange, modifier = Modifier.fillMaxWidth(), label = { Text("Data da prova (AAAA-MM-DD, opcional)") }, shape = RoundedCornerShape(14.dp))
+                Spacer(Modifier.height(10.dp))
+                Button(onClick = onSalvarProva, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = paleta.primaria)) { Text("Salvar dados da prova") }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Text("Checklist do plano ($emergencyMinutes min)", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = paleta.texto)
+        Spacer(Modifier.height(6.dp))
+        etapas.forEach { (idEtapa, descEtapa) ->
+            val feito = idEtapa in itensResgateFeitos
+            Card(Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { onToggleEtapa(idEtapa) }, colors = CardDefaults.cardColors(containerColor = if (feito) paleta.suave else paleta.superficie), border = BorderStroke(1.dp, paleta.borda), shape = RoundedCornerShape(16.dp)) {
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (feito) "✓" else "○", color = paleta.primaria, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Spacer(Modifier.width(10.dp))
+                    Text(descEtapa, color = paleta.texto, fontSize = 12.sp, lineHeight = 18.sp)
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        BotaoPrincipal("Iniciar bloco de foco ($focoMin min) →", paleta = paleta) { onIniciarFoco(focoMin) }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(onClick = { onAdicionarTarefa(examName.ifBlank { "Prova" }) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("Adicionar às minhas tarefas", color = paleta.primaria, fontWeight = FontWeight.Bold) }
+    }
+}
+
+@Composable
+private fun RotaHorariosST(modifier: Modifier, paleta: PaletaAtiva, horarios: List<String>, onAdicionar: (String) -> Unit, onExcluir: (String) -> Unit) {
+    var diaHora by rememberSaveable { mutableStateOf("") }
+    var assunto by rememberSaveable { mutableStateOf("") }
+    Column(modifier) {
+        Text("Organização de horários", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = paleta.texto)
+        Text("Defina dias, horários e assuntos para manter constância.", fontSize = 12.sp, color = paleta.cinza)
+        Spacer(Modifier.height(10.dp))
+        OutlinedTextField(value = diaHora, onValueChange = { diaHora = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Dia e horário (ex.: Seg · 19:00)") }, shape = RoundedCornerShape(14.dp))
+        Spacer(Modifier.height(6.dp))
+        OutlinedTextField(value = assunto, onValueChange = { assunto = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Matéria ou assunto do bloco") }, shape = RoundedCornerShape(14.dp))
+        Spacer(Modifier.height(8.dp))
+        BotaoPrincipal("Adicionar horário", paleta = paleta) {
+            if (diaHora.isNotBlank() && assunto.isNotBlank()) { onAdicionar("${diaHora.trim()} — ${assunto.trim()}"); diaHora = ""; assunto = "" }
+        }
+        Spacer(Modifier.height(12.dp))
+        horarios.forEach { h -> ItemST(h, "Bloco de horário", paleta) { onExcluir(h) } }
+    }
+}
+
+@Composable
+private fun RotaLembretesST(modifier: Modifier, paleta: PaletaAtiva, lembretes: List<String>, onAdicionar: (String) -> Unit, onAlterarLista: (List<String>) -> Unit) {
+    var hora by rememberSaveable { mutableStateOf("") }
+    var msg by rememberSaveable { mutableStateOf("") }
+    Column(modifier) {
+        Text("Lembretes e avisos", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = paleta.texto)
+        Text("Ative ou crie lembretes para iniciar estudos, cumprir tarefas e revisar.", fontSize = 12.sp, color = paleta.cinza)
+        Spacer(Modifier.height(10.dp))
+        OutlinedTextField(value = hora, onValueChange = { hora = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Horário (ex.: 20:30)") }, shape = RoundedCornerShape(14.dp))
+        Spacer(Modifier.height(6.dp))
+        OutlinedTextField(value = msg, onValueChange = { msg = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Mensagem do lembrete") }, shape = RoundedCornerShape(14.dp))
+        Spacer(Modifier.height(8.dp))
+        BotaoPrincipal("Salvar lembrete", paleta = paleta) {
+            if (msg.isNotBlank()) { onAdicionar("${hora.ifBlank { "19:30" }.trim()}::${msg.trim()}::1"); hora = ""; msg = "" }
+        }
+        Spacer(Modifier.height(12.dp))
+        lembretes.forEachIndexed { idx, raw ->
+            val p = raw.split("::", limit = 3)
+            val hrL = p.getOrElse(0) { "19:00" }
+            val msL = p.getOrElse(1) { raw }
+            val atL = p.getOrElse(2) { "1" } == "1"
+            Card(Modifier.fillMaxWidth().padding(vertical = 4.dp), colors = CardDefaults.cardColors(containerColor = paleta.superficie), border = BorderStroke(1.dp, paleta.borda), shape = RoundedCornerShape(14.dp)) {
+                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("$hrL · $msL", color = paleta.texto, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        Text(if (atL) "Ativo" else "Pausado", color = paleta.cinza, fontSize = 11.sp)
+                    }
+                    Switch(checked = atL, onCheckedChange = { marcado -> onAlterarLista(lembretes.toMutableList().also { it[idx] = "$hrL::$msL::${if (marcado) "1" else "0"}" }) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RotaBibliotecaST(modifier: Modifier, paleta: PaletaAtiva, busca: String, onBuscaChange: (String) -> Unit, onSelecionarMateria: (String) -> Unit) {
+    Column(modifier) {
+        Text("Biblioteca do StudyTime", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = paleta.texto)
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(value = busca, onValueChange = onBuscaChange, modifier = Modifier.fillMaxWidth(), label = { Text("Buscar matéria ou aula") }, singleLine = true, shape = RoundedCornerShape(14.dp))
+        Spacer(Modifier.height(10.dp))
+        bibliotecaST.filter { it.nome.contains(busca, true) || it.descricao.contains(busca, true) || it.aulas.any { a -> a.titulo.contains(busca, true) } }.forEach { m ->
+            SectionTileST("📚", m.nome, "${m.descricao} · ${m.aulas.size} aulas", paleta) { onSelecionarMateria(m.nome) }
+        }
+    }
+}
+
+@Composable
+private fun RotaMateriaST(modifier: Modifier, paleta: PaletaAtiva, tituloMateria: String, onSelecionarAula: (Int) -> Unit) {
+    val m = bibliotecaST.firstOrNull { it.nome == tituloMateria } ?: bibliotecaST.first()
+    Column(modifier) {
+        Text(m.nome, fontSize = 23.sp, fontWeight = FontWeight.Bold, color = paleta.texto)
+        Text(m.descricao, color = paleta.cinza, fontSize = 12.sp)
+        Spacer(Modifier.height(10.dp))
+        m.aulas.forEachIndexed { i, a -> SectionTileST("📖", a.titulo, "${a.duracao} · Aula ${i + 1}", paleta) { onSelecionarAula(i) } }
+    }
+}
+
+@Composable
+private fun RotaAulaST(modifier: Modifier, paleta: PaletaAtiva, tituloMateria: String, indiceAula: Int, onConcluirAula: (String) -> Unit) {
+    val m = bibliotecaST.firstOrNull { it.nome == tituloMateria } ?: bibliotecaST.first()
+    val a = m.aulas.getOrElse(indiceAula) { m.aulas.first() }
+    var resp by rememberSaveable { mutableStateOf("") }
+    var mostrou by rememberSaveable { mutableStateOf(false) }
+    Column(modifier) {
+        Text(a.titulo, fontSize = 23.sp, fontWeight = FontWeight.Bold, color = paleta.texto)
+        SectionST("Entenda o assunto", a.explicacao, paleta)
+        SectionST("Exemplo prático", a.exemplo, paleta)
+        SectionST("Vamos praticar", a.exercicio, paleta)
+        OutlinedTextField(value = resp, onValueChange = { resp = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Sua resposta") }, shape = RoundedCornerShape(14.dp))
+        Spacer(Modifier.height(8.dp))
+        Button(onClick = { mostrou = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = paleta.primaria)) { Text("Conferir resposta") }
+        if (mostrou) {
+            SectionST("Resposta esperada", a.resposta, paleta)
+            BotaoPrincipal("Concluir aula ✓", paleta = paleta) { onConcluirAula(a.titulo) }
+        }
+    }
+}
+
+@Composable
+private fun RotaMinhasMateriasST(modifier: Modifier, paleta: PaletaAtiva, materias: List<String>, materiaisExtras: List<String>, onAddMateria: (String) -> Unit, onDelMateria: (String) -> Unit, onAddMaterial: (String) -> Unit, onDelMaterial: (String) -> Unit) {
+    var mat by rememberSaveable { mutableStateOf("") }
+    var topico by rememberSaveable { mutableStateOf("") }
+    var nota by rememberSaveable { mutableStateOf("") }
+    Column(modifier) {
+        Text("Minhas matérias e materiais", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = paleta.texto)
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(value = mat, onValueChange = { mat = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Nome da matéria") }, shape = RoundedCornerShape(14.dp))
+        Spacer(Modifier.height(8.dp))
+        BotaoPrincipal("Adicionar matéria", paleta = paleta) { if (mat.isNotBlank()) { onAddMateria(mat.trim()); mat = "" } }
+        Spacer(Modifier.height(10.dp))
+        materias.forEach { ItemST(it, "Matéria pessoal", paleta) { onDelMateria(it) } }
+        Spacer(Modifier.height(14.dp))
+        SectionST("Anotações e tópicos próprios", "Guarde resumos, fórmulas ou tópicos extras de qualquer disciplina.", paleta)
+        OutlinedTextField(value = topico, onValueChange = { topico = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Assunto ou tópico") }, shape = RoundedCornerShape(14.dp))
+        Spacer(Modifier.height(6.dp))
+        OutlinedTextField(value = nota, onValueChange = { nota = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Anotação ou resumo") }, shape = RoundedCornerShape(14.dp))
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(onClick = { if (topico.isNotBlank() && nota.isNotBlank()) { onAddMaterial("${topico.trim()}::${nota.trim()}"); topico = ""; nota = "" } }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+            Text("Salvar material próprio", color = paleta.primaria, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(8.dp))
+        materiaisExtras.forEach { raw -> val p = raw.split("::", limit = 2); ItemST(p[0], p.getOrElse(1) { "" }, paleta) { onDelMaterial(raw) } }
+    }
+}
+
+@Composable
+private fun RotaListaSimplesST(modifier: Modifier, paleta: PaletaAtiva, titulo: String, labelPrincipal: String, labelSecundario: String?, rotuloBotao: String, subItem: String, itens: List<String>, onAdd: (String, String) -> Unit, onDel: (String) -> Unit) {
+    var a by rememberSaveable { mutableStateOf("") }
+    var b by rememberSaveable { mutableStateOf("") }
+    Column(modifier) {
+        Text(titulo, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = paleta.texto)
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(value = a, onValueChange = { a = it }, modifier = Modifier.fillMaxWidth(), label = { Text(labelPrincipal) }, shape = RoundedCornerShape(14.dp))
+        if (labelSecundario != null) {
+            Spacer(Modifier.height(6.dp))
+            OutlinedTextField(value = b, onValueChange = { b = it }, modifier = Modifier.fillMaxWidth(), label = { Text(labelSecundario) }, shape = RoundedCornerShape(14.dp))
+        }
+        Spacer(Modifier.height(8.dp))
+        BotaoPrincipal(rotuloBotao, paleta = paleta) { if (a.isNotBlank()) { onAdd(a.trim(), b.trim()); a = ""; b = "" } }
+        Spacer(Modifier.height(10.dp))
+        itens.forEach { ItemST(it, subItem, paleta) { onDel(it) } }
+    }
+}
+
+@Composable
+private fun RotaProvasST(modifier: Modifier, paleta: PaletaAtiva, examName: String, examDate: String, onExamNameChange: (String) -> Unit, onExamDateChange: (String) -> Unit, onSalvar: () -> Unit) {
+    Column(modifier) {
+        Text("Próximas provas", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = paleta.texto)
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(value = examName, onValueChange = onExamNameChange, modifier = Modifier.fillMaxWidth(), label = { Text("Disciplina ou avaliação") }, shape = RoundedCornerShape(14.dp))
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(value = examDate, onValueChange = onExamDateChange, modifier = Modifier.fillMaxWidth(), label = { Text("Data (AAAA-MM-DD)") }, shape = RoundedCornerShape(14.dp))
+        Spacer(Modifier.height(10.dp))
+        BotaoPrincipal("Salvar avaliação", paleta = paleta, onClick = onSalvar)
+        if (examName.isNotBlank()) {
+            Spacer(Modifier.height(10.dp))
+            SectionST("Avaliação cadastrada", "$examName · ${dataFormatada(examDate)}", paleta)
+        }
+    }
+}
+
+@Composable
+private fun RotaReplanejarST(modifier: Modifier, paleta: PaletaAtiva, tarefas: List<String>, onReplanejar: () -> Unit, onExcluirTarefa: (String) -> Unit) {
+    Column(modifier) {
+        Text("Replanejar rotina", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = paleta.texto)
+        Spacer(Modifier.height(8.dp))
+        SectionST("Replanejamento automático", "Reorganiza tarefas e horários pendentes para hoje sem perder nenhum item.", paleta)
+        BotaoPrincipal("Replanejar pendências agora", paleta = paleta, onClick = onReplanejar)
+        Spacer(Modifier.height(10.dp))
+        tarefas.forEach { ItemST(it, "Tarefa", paleta) { onExcluirTarefa(it) } }
+    }
+}
+
+@Composable
+private fun RotaEnergiaST(modifier: Modifier, paleta: PaletaAtiva, energia: String, onEnergiaChange: (String) -> Unit) {
+    Column(modifier) {
+        Text("Estudo por disposição", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = paleta.texto)
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Baixa", "Média", "Alta").forEach { e -> FilterChip(selected = energia == e, onClick = { onEnergiaChange(e) }, label = { Text(e) }) }
+        }
+        Spacer(Modifier.height(10.dp))
+        SectionST("Sugestão para energia $energia", when (energia) {
+            "Baixa" -> "Faça uma revisão leve de 10 minutos, leia flashcards ou organize notas Cornell."
+            "Alta" -> "Aproveite para resolver questões, explicar pelo Método Feynman ou intercalar matérias."
+            else -> "Faça um bloco de 25 minutos e finalize revisando o que lembrou."
+        }, paleta)
+    }
+}
+
+@Composable
+private fun RotaFeynmanST(modifier: Modifier, paleta: PaletaAtiva, feynmanNotas: List<String>, onAdd: (String) -> Unit, onDel: (String) -> Unit) {
+    var tema by rememberSaveable { mutableStateOf("") }
+    var explicacao by rememberSaveable { mutableStateOf("") }
+    var duvida by rememberSaveable { mutableStateOf("") }
+    Column(modifier) {
+        Text("Método Feynman", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = paleta.texto)
+        Text("Explique o conteúdo com palavras simples e anote o que ainda precisa de reforço.", fontSize = 12.sp, color = paleta.cinza)
+        Spacer(Modifier.height(10.dp))
+        OutlinedTextField(value = tema, onValueChange = { tema = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Tema estudado") }, shape = RoundedCornerShape(14.dp))
+        Spacer(Modifier.height(6.dp))
+        OutlinedTextField(value = explicacao, onValueChange = { explicacao = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Explicação em palavras simples") }, shape = RoundedCornerShape(14.dp))
+        Spacer(Modifier.height(6.dp))
+        OutlinedTextField(value = duvida, onValueChange = { duvida = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Pontos que ainda não ficaram claros") }, shape = RoundedCornerShape(14.dp))
+        Spacer(Modifier.height(8.dp))
+        BotaoPrincipal("Salvar explicação Feynman", paleta = paleta) {
+            if (tema.isNotBlank() && explicacao.isNotBlank()) { onAdd("${tema.trim()}::${explicacao.trim()} | Dúvidas: ${duvida.trim().ifBlank { "nenhuma" }}"); tema = ""; explicacao = ""; duvida = "" }
+        }
+        Spacer(Modifier.height(10.dp))
+        feynmanNotas.forEach { raw -> val p = raw.split("::", limit = 2); ItemST(p[0], p.getOrElse(1) { "" }, paleta) { onDel(raw) } }
+    }
+}
+
+@Composable
+private fun RotaCornellST(modifier: Modifier, paleta: PaletaAtiva, cornellNotas: List<String>, onAdd: (String) -> Unit, onDel: (String) -> Unit) {
+    var pistas by rememberSaveable { mutableStateOf("") }
+    var notas by rememberSaveable { mutableStateOf("") }
+    var resumo by rememberSaveable { mutableStateOf("") }
+    Column(modifier) {
+        Text("Método Cornell", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = paleta.texto)
+        Text("Organize em palavras-chave/perguntas, anotações principais e resumo.", fontSize = 12.sp, color = paleta.cinza)
+        Spacer(Modifier.height(10.dp))
+        OutlinedTextField(value = pistas, onValueChange = { pistas = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Tema e palavras-chave") }, shape = RoundedCornerShape(14.dp))
+        Spacer(Modifier.height(6.dp))
+        OutlinedTextField(value = notas, onValueChange = { notas = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Anotações da aula ou leitura") }, shape = RoundedCornerShape(14.dp))
+        Spacer(Modifier.height(6.dp))
+        OutlinedTextField(value = resumo, onValueChange = { resumo = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Resumo final em poucas linhas") }, shape = RoundedCornerShape(14.dp))
+        Spacer(Modifier.height(8.dp))
+        BotaoPrincipal("Salvar nota Cornell", paleta = paleta) {
+            if (pistas.isNotBlank() && notas.isNotBlank()) { onAdd("${pistas.trim()}::Notas: ${notas.trim()} · Resumo: ${resumo.trim()}"); pistas = ""; notas = ""; resumo = "" }
+        }
+        Spacer(Modifier.height(10.dp))
+        cornellNotas.forEach { raw -> val p = raw.split("::", limit = 2); ItemST(p[0], p.getOrElse(1) { "" }, paleta) { onDel(raw) } }
+    }
+}
+
+@Composable
+private fun RotaIntercaladoST(modifier: Modifier, paleta: PaletaAtiva, materias: List<String>, indiceIntercalado: Int, onAlternar: (String) -> Unit) {
+    val listaBase = materias.ifEmpty { bibliotecaST.map { it.nome } }
+    val atual = listaBase[indiceIntercalado.mod(listaBase.size)]
+    Column(modifier) {
+        Text("Estudo intercalado", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = paleta.texto)
+        Text("Alternar matérias ajuda a diferenciar conceitos e aplicar estratégias com flexibilidade.", fontSize = 12.sp, color = paleta.cinza)
+        Spacer(Modifier.height(12.dp))
+        SectionST("Bloco atual na sequência", "$atual (bloco ${indiceIntercalado + 1})", paleta)
+        BotaoPrincipal("Alternar para próxima matéria →", paleta = paleta) { onAlternar(atual) }
+        Spacer(Modifier.height(10.dp))
+        listaBase.forEachIndexed { i, m -> ItemST("${i + 1}. $m", if (i == indiceIntercalado.mod(listaBase.size)) "Em foco agora" else "Na fila de alternância", paleta) {} }
+    }
+}
+
+@Composable
+private fun RotaFocoST(modifier: Modifier, paleta: PaletaAtiva, selecionadoMetodo: String, segundos: Int, rodando: Boolean, onSelectMetodo: (String) -> Unit, onToggleRodando: () -> Unit, onReiniciar: () -> Unit) {
+    Column(modifier) {
+        Text("Temporizador e foco", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = paleta.texto)
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Pomodoro", "Feynman", "Revisão ativa", "Emergência de Prova").forEach { m -> FilterChip(selected = selecionadoMetodo == m, onClick = { onSelectMetodo(m) }, label = { Text(m, fontSize = 11.sp) }) }
+        }
+        Spacer(Modifier.height(12.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = paleta.suave), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(selecionadoMetodo, color = paleta.primaria, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text("%02d:%02d".format(segundos / 60, segundos % 60), fontSize = 52.sp, fontWeight = FontWeight.Bold, color = paleta.texto)
+                Text(if (rodando) "Foco em andamento..." else "Pronto quando você quiser começar.", color = paleta.cinza, fontSize = 12.sp)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onToggleRodando, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = paleta.primaria)) { Text(if (rodando) "Pausar" else "Iniciar") }
+            OutlinedButton(onClick = onReiniciar, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) { Text("Reiniciar", color = paleta.primaria) }
+        }
+    }
+}
+
+@Composable
+private fun RotaQuestoesST(modifier: Modifier, paleta: PaletaAtiva, acertos: Int, onAcerto: (String) -> Unit) {
+    val banco = listOf("Quanto é 8 × 7?" to "56", "Qual palavra declara uma função em Kotlin?" to "fun", "Em que ano foi proclamada a Independência do Brasil?" to "1822", "Qual é a fórmula da velocidade média (v)?" to "d/t")
+    val q = banco[acertos.mod(banco.size)]
+    var respostaQuiz by rememberSaveable { mutableStateOf("") }
+    var mostrarResposta by rememberSaveable { mutableStateOf(false) }
+    Column(modifier) {
+        Text("Recuperação ativa e questões", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = paleta.texto)
+        Spacer(Modifier.height(10.dp))
+        SectionST("Questão (responda de memória)", q.first, paleta)
+        OutlinedTextField(value = respostaQuiz, onValueChange = { respostaQuiz = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Sua resposta") }, shape = RoundedCornerShape(14.dp))
+        Spacer(Modifier.height(8.dp))
+        BotaoPrincipal("Corrigir", paleta = paleta) {
+            mostrarResposta = true
+            if (respostaQuiz.trim().equals(q.second, ignoreCase = true)) { onAcerto(q.first); respostaQuiz = "" }
+        }
+        if (mostrarResposta) SectionST("Gabarito", "Resposta correta: ${q.second}", paleta)
+    }
+}
+
+@Composable
+private fun RotaCadernoST(modifier: Modifier, paleta: PaletaAtiva, erros: List<String>, onAdd: (String) -> Unit, onDel: (String) -> Unit) {
+    var tema by rememberSaveable { mutableStateOf("") }
+    var detalhe by rememberSaveable { mutableStateOf("") }
+    Column(modifier) {
+        Text("Caderno de erros", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = paleta.texto)
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(value = tema, onValueChange = { tema = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Assunto ou questão") }, shape = RoundedCornerShape(14.dp))
+        Spacer(Modifier.height(6.dp))
+        OutlinedTextField(value = detalhe, onValueChange = { detalhe = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Como resolver / o que lembrar") }, shape = RoundedCornerShape(14.dp))
+        Spacer(Modifier.height(8.dp))
+        BotaoPrincipal("Salvar no caderno", paleta = paleta) { if (tema.isNotBlank()) { onAdd("${tema.trim()}::${detalhe.trim()}"); tema = ""; detalhe = "" } }
+        Spacer(Modifier.height(10.dp))
+        erros.forEach { raw -> val p = raw.split("::", limit = 2); ItemST(p[0], p.getOrElse(1) { "" }, paleta) { onDel(raw) } }
+    }
+}
+
+@Composable
+private fun RotaDificuldadesST(modifier: Modifier, paleta: PaletaAtiva, erros: List<String>) {
+    Column(modifier) {
+        Text("Mapa de dificuldades", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = paleta.texto)
+        Spacer(Modifier.height(8.dp))
+        if (erros.isEmpty()) SectionST("Nenhum registro ainda", "Adicione itens no Caderno de erros para ver recomendações de revisão aqui.", paleta)
+        else erros.forEach { raw -> val p = raw.split("::", limit = 2); SectionST(p[0], "Registro: ${p.getOrElse(1) { "Sem observação" }}\nSugestão: faça 3 flashcards e resolva questões curtas desse tema.", paleta) }
+    }
+}
+
+@Composable
+private fun RotaAvaliacaoST(modifier: Modifier, paleta: PaletaAtiva, humor: String, onHumorChange: (String) -> Unit, onSalvar: (String) -> Unit) {
+    var nota by rememberSaveable { mutableStateOf("") }
+    Column(modifier) {
+        Text("Avaliar sessão", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = paleta.texto)
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("😊 Ótima", "🙂 Boa", "😐 Regular", "😣 Difícil").forEach { h -> FilterChip(selected = humor == h, onClick = { onHumorChange(h) }, label = { Text(h, fontSize = 11.sp) }) }
+        }
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(value = nota, onValueChange = { nota = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Anotação da sessão") }, shape = RoundedCornerShape(14.dp))
+        Spacer(Modifier.height(8.dp))
+        BotaoPrincipal("Salvar avaliação", paleta = paleta) { onSalvar(nota.trim()); nota = "" }
+    }
+}
+
+@Composable
+private fun RotaOfflineST(modifier: Modifier, paleta: PaletaAtiva, ctx: Context, tarefas: List<String>, flashcardsCount: Int, minuto: Int, sessoes: Int) {
+    Column(modifier) {
+        Text("Modo offline e backup", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = paleta.texto)
+        Spacer(Modifier.height(8.dp))
+        SectionST("Acesso local garantido", "Suas tarefas, horários, flashcards, caderno de erros e biblioteca ficam salvos localmente no dispositivo mesmo sem internet.", paleta)
+        SectionST("Resumo dos seus dados", "Tarefas: ${tarefas.size} · Flashcards: $flashcardsCount · Foco: $minuto min · Sessões: $sessoes", paleta)
+        BotaoPrincipal("Exportar resumo", paleta = paleta) {
+            val texto = "STUDYTIME\nTarefas: ${tarefas.joinToString("; ")}\nFlashcards: $flashcardsCount\nMinutos de foco: $minuto\nSessões: $sessoes"
+            ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, texto), "Compartilhar resumo StudyTime"))
+        }
+    }
+}
+
+@Composable
+private fun RotaGuiaST(modifier: Modifier, paleta: PaletaAtiva, onIrConquistas: () -> Unit) {
+    Column(modifier) {
+        Text("Como usar o StudyTime", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = paleta.texto)
+        SectionST("1. Planeje", "Use Tarefas, Horários, Lembretes, Provas e o Modo Emergência para organizar prioridades.", paleta)
+        SectionST("2. Pratique", "Estude pela Biblioteca, faça Flashcards, Feynman, Cornell e Recuperação Ativa.", paleta)
+        SectionTileST("🏅", "Conquistas e recompensas", "Veja o que você já desbloqueou", paleta, onIrConquistas)
+    }
+}
+
+@Composable
+private fun AvatarUsuarioST(fotoBitmap: ImageBitmap?, avatarEmoji: String, nome: String, paleta: PaletaAtiva, tamanho: Int) {
+    if (fotoBitmap != null) Image(bitmap = fotoBitmap, contentDescription = "Foto de perfil de $nome", contentScale = ContentScale.Crop, modifier = Modifier.size(tamanho.dp).clip(CircleShape))
+    else Text(text = avatarEmoji.ifBlank { nome.take(1).uppercase() }, color = paleta.primaria, fontWeight = FontWeight.Bold, fontSize = (tamanho * 0.48f).sp)
+}
+
+@Composable
+private fun MascoteVestidoST(mascote: String, roupa: String, tamanhoMascote: Int, tamanhoRoupa: Int) {
+    Box(modifier = Modifier.size((tamanhoMascote + 16).dp), contentAlignment = Alignment.Center) {
+        Text(text = mascote, fontSize = tamanhoMascote.sp)
+        Box(modifier = Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 2.dp).size((tamanhoRoupa + 8).dp).clip(CircleShape).background(Color.White.copy(alpha = 0.85f)), contentAlignment = Alignment.Center) {
+            Text(text = roupa, fontSize = tamanhoRoupa.sp)
+        }
+    }
+}
+
+@Composable
+private fun GraficoSemanalST(paleta: PaletaAtiva, minuto: Int, sessoes: Int, acertos: Int) {
+    val boost = ((minuto / 30f) + (sessoes * 0.08f) + (acertos * 0.05f)).coerceIn(0f, 0.35f)
+    val valores = listOf(0.28f, 0.48f, 0.38f, 0.72f, 0.58f, 0.86f, (0.55f + boost).coerceAtMost(1f))
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = paleta.superficie), border = BorderStroke(1.dp, paleta.borda), shape = RoundedCornerShape(20.dp)) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Ritmo de estudos", fontWeight = FontWeight.Bold, color = paleta.texto)
+                Spacer(Modifier.weight(1f))
+                Text("Últimos 7 dias · $minuto min", fontSize = 10.sp, color = paleta.cinza)
+            }
+            Canvas(Modifier.fillMaxWidth().height(140.dp).padding(top = 12.dp)) {
+                val stepX = size.width / (valores.size - 1)
+                val top = 8f
+                val bottom = size.height - 12f
+                for (i in 0..3) {
+                    val y = top + (bottom - top) * i / 3f
+                    drawLine(paleta.borda, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
+                }
+                val path = Path()
+                val pts = valores.mapIndexed { i, v -> Offset(i * stepX, bottom - v * (bottom - top)) }
+                pts.forEachIndexed { i, pt -> if (i == 0) path.moveTo(pt.x, pt.y) else path.lineTo(pt.x, pt.y) }
+                drawPath(path, paleta.primaria, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                pts.forEach { drawCircle(paleta.superficie, 6.dp.toPx(), it); drawCircle(paleta.primaria, 4.dp.toPx(), it) }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                listOf("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom").forEach { Text(it, fontSize = 10.sp, color = paleta.cinza) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeTileST(icone: String, titulo: String, descricao: String, paleta: PaletaAtiva, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Card(modifier.padding(vertical = 4.dp).clickable(onClick = onClick), colors = CardDefaults.cardColors(containerColor = paleta.superficie), border = BorderStroke(1.dp, paleta.borda), shape = RoundedCornerShape(18.dp)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp)) {
+            Text(icone, fontSize = 22.sp)
+            Spacer(Modifier.height(6.dp))
+            Text(titulo, color = paleta.texto, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Text(descricao, color = paleta.cinza, fontSize = 10.sp)
+        }
+    }
+}
+
+@Composable
+private fun SectionTileST(icone: String, titulo: String, descricao: String, paleta: PaletaAtiva, onClick: () -> Unit) {
+    Card(Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable(onClick = onClick), colors = CardDefaults.cardColors(containerColor = paleta.superficie), border = BorderStroke(1.dp, paleta.borda), shape = RoundedCornerShape(16.dp)) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(icone, fontSize = 22.sp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(titulo, color = paleta.texto, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Text(descricao, color = paleta.cinza, fontSize = 11.sp)
+            }
+            Text("→", color = paleta.primaria, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun BuddyActionST(icone: String, titulo: String, descricao: String, paleta: PaletaAtiva, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Card(modifier.padding(vertical = 5.dp).clickable(onClick = onClick), colors = CardDefaults.cardColors(containerColor = paleta.superficie), border = BorderStroke(1.dp, paleta.borda), shape = RoundedCornerShape(17.dp)) {
+        Column(Modifier.fillMaxWidth().padding(13.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(icone, fontSize = 24.sp)
+            Text(titulo, color = paleta.texto, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            Text(descricao, color = paleta.cinza, fontSize = 10.sp)
+        }
+    }
+}
+
+@Composable
+private fun StatST(titulo: String, valor: String, paleta: PaletaAtiva, modifier: Modifier = Modifier) {
+    Card(modifier, colors = CardDefaults.cardColors(containerColor = paleta.superficie), border = BorderStroke(1.dp, paleta.borda), shape = RoundedCornerShape(18.dp)) {
+        Column(Modifier.padding(12.dp)) {
+            Text(titulo, color = paleta.cinza, fontSize = 11.sp)
+            Text(valor, color = paleta.primaria, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        }
+    }
+}
+
+@Composable
+private fun SectionST(titulo: String, conteudo: String, paleta: PaletaAtiva) {
+    Card(Modifier.fillMaxWidth().padding(vertical = 5.dp), colors = CardDefaults.cardColors(containerColor = paleta.superficie), border = BorderStroke(1.dp, paleta.borda), shape = RoundedCornerShape(17.dp)) {
+        Column(Modifier.padding(15.dp)) {
+            Text(titulo, color = paleta.primaria, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Spacer(Modifier.height(4.dp))
+            Text(conteudo, color = paleta.texto, fontSize = 13.sp, lineHeight = 20.sp)
+        }
+    }
+}
+
+@Composable
+private fun ItemST(titulo: String, sub: String, paleta: PaletaAtiva, onDelete: () -> Unit) {
+    Card(Modifier.fillMaxWidth().padding(vertical = 4.dp), colors = CardDefaults.cardColors(containerColor = paleta.superficie), border = BorderStroke(1.dp, paleta.borda), shape = RoundedCornerShape(14.dp)) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(titulo, color = paleta.texto, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                if (sub.isNotBlank()) Text(sub, color = paleta.cinza, fontSize = 11.sp)
+            }
+            TextButton(onClick = onDelete) { Text("Excluir", color = paleta.primaria) }
+        }
+    }
+}
